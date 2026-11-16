@@ -1,0 +1,45 @@
+import { useState } from 'react';
+import { HERO_STATS } from '../sim/machine';
+import { store } from '../state/store';
+
+export function Intro() {
+  const [leaving, setLeaving] = useState(false);
+  const logo = `${import.meta.env.BASE_URL}brand/logo-negativo.png`;
+  const go = (mode: 'showroom' | 'drive') => {
+    setLeaving(true);
+    window.setTimeout(() => store.set({ introDone: true, mode }), 450);
+  };
+  return (
+    <div className={`intro${leaving ? ' out' : ''}`}>
+      <div className="kicker">
+        <span className="sq" />
+        <span className="t-label">Tunnel LAB · Universidad del Desarrollo · Not-a-Boring Competition 2027</span>
+      </div>
+      <span className="logo logo-mask" role="img" aria-label="B.I.C.H.O. by Tunnel Lab" style={{ maskImage: `url(${logo})`, WebkitMaskImage: `url(${logo})` }} />
+      <p className="lead">
+        Tuneladora eléctrica de Ø500 mm. Hidroescudo, dirección por anillos en cuña y propulsión con bolsa toroidal.
+      </p>
+      <div className="hero-stats">
+        {HERO_STATS.map((s) => (
+          <div key={s.caption}>
+            <div className="t-num">
+              {s.value}
+              {s.unit && <small>{s.unit}</small>}
+            </div>
+            <div className="t-label" style={{ marginTop: 8 }}>
+              {s.caption}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="actions">
+        <button type="button" className="btn primary" onClick={() => go('showroom')} autoFocus>
+          Explorar la máquina
+        </button>
+        <button type="button" className="btn" onClick={() => go('drive')}>
+          Conducir
+        </button>
+      </div>
+    </div>
+  );
+}
