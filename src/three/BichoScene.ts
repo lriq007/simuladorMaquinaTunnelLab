@@ -279,7 +279,7 @@ export class BichoScene {
     display.updateWorldMatrix(true, false);
     if (!id) {
       this.camGoal = {
-        pos: new THREE.Vector3(2.55, 0.9, 3.05).multiplyScalar(this.portraitFactor()),
+        pos: new THREE.Vector3(3.15, 1.05, 3.65).multiplyScalar(this.portraitFactor()),
         target: new THREE.Vector3(0, this.showroom.axisY - 0.02, 0),
       };
       return;

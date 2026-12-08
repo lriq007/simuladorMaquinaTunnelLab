@@ -39,20 +39,28 @@ Está en `src/sim/physics.ts`. Sirve para mostrar relaciones entre variables, no
 
 Todas las constantes están agrupadas en `K` y `LIMITS`, para ajustarlas cuando haya datos reales.
 
-## Geometría real desde Fusion 360
+## Geometría real y sincronización con `creacionUDDTunnelLab`
 
-Hoy toda la máquina es procedural. Para usar el CAD real:
+Este simulador está conectado directamente con el diseño final de [`creacionUDDTunnelLab`](https://github.com/lriq007/creacionUDDTunnelLab) (`SPEC-bicho-final`, `modulos.md`, `tabla-parametros-v2.md` y el CAD más reciente `docs/Ensamble 2.step` del 8-dic-2026 13:35, commit `4a39751`).
 
-1. **Andrés**: en Fusion, abrir el ensamble completo y exportarlo con *Archivo › Exportar › STEP (.step)*.
-   - Romper antes los vínculos externos (componentes XREF), o exportarlos aparte.
-   - Ponerles nombres claros a los componentes: `Cabezal`, `Casing cabezal`, `Direccion base`, `Cuna 1`, `Cuna 2`, `Reductor`, `Propulsor`, `Oruga…`, `Bolsa`, `Casing`, `Palas`…
-2. Convertir:
-   ```bash
-   npm run step:glb -- "Ensamble.step"
-   ```
-   Esto genera `public/models/bicho.glb` en metros y una plantilla `public/models/bicho.config.json`.
-3. Revisar `bicho.config.json`. Ahí se ajustan `rotationDeg` y `offset` (el eje largo debe quedar en +Z, con el cabezal adelante y la cara trasera en z = 0) y se asigna cada componente en `map` a su pieza animada.
-4. Recargar el simulador: las piezas reales reemplazan a las procedurales y heredan la animación (las cuñas giran, el cabezal rota, etc.).
+La geometría real del ensamble ya viene convertida y optimizada (13 grupos animados / draw calls) en:
+- `public/models/bicho.glb`
+- `public/models/bicho.config.json`
+
+Si se actualiza `docs/Ensamble 2.step` en `creacionUDDTunnelLab` (ubicado como repo hermano `../creacionUDDTunnelLab`), basta ejecutar:
+
+```bash
+npm run sync:cad
+```
+
+Esto vuelve a teselar el STEP, agrupa los 13 subensambles animados (`Cabezal_Rotor`, `Cabezal_Carcasa`, `Director_Base`, `Director_M1`, `Director_M2`, `Director_Servicios`, `Reductor_Delantero`, `Reductor_Trasero`, `Propulsor`, `Bolsa_Toroidal`, `Casing_Enlace`, `Casing_Plegable`, `Tuberias_Slurry`) y regenera `public/models/bicho.glb`.
+
+## Despliegue en Vercel
+
+El proyecto incluye `vercel.json` listo para producción (framework `vite`, headers `model/gltf-binary` + cache inmutable para `/models/*.glb` y rewrites SPA). Para desplegar:
+
+1. Importar el repositorio en Vercel (o ejecutar `vercel --prod`).
+2. Framework Preset: **Vite** · Build Command: `npm run build` · Output Directory: `dist`.
 
 ## Estructura
 

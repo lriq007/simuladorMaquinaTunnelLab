@@ -115,10 +115,10 @@ export function ShowroomPanel() {
           ))}
           <div className="stat">
             <div className="t-num">
-              ≈10–20<small>KW</small>
+              ≈7,5–13<small>KW</small>
             </div>
             <div className="t-label" style={{ marginTop: 6 }}>
-              Potencia · 100 % eléctrica (por confirmar)
+              Potencia · 100 % eléctrica · tablero 20 kW
             </div>
           </div>
         </aside>
@@ -141,7 +141,7 @@ export function ShowroomPanel() {
         />
         <span className="sep" />
         <Toggle label="Corte" on={cutaway} onChange={(v) => store.set({ cutaway: v, autoDemo: false })} title="Abre el casing y la bolsa (C)" />
-        <Toggle label="En marcha" on={demo} onChange={(v) => store.set({ demoAnimations: v })} title="Cabezal, orugas y palas en movimiento" />
+        <Toggle label="En marcha" on={demo} onChange={(v) => store.set({ demoAnimations: v })} title="Cabezal, orugas y dirección en movimiento" />
         <Toggle label="Recorrido" on={autoDemo} onChange={(v) => store.set({ autoDemo: v, selected: v ? store.get().selected : null })} title="Recorrido automático para el stand" />
       </div>
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { MAX_STEER_TILT_DEG, OBLIQUE_JOINT_DEG } from '../sim/machine';
 import { sim } from '../sim/instance';
 import { pilotDirectionLabel } from '../sim/physics';
 import { store, useUi } from '../state/store';
@@ -15,31 +16,31 @@ interface Stage {
 const STAGES: Stage[] = [
   {
     id: 'neutral',
-    label: '1 · Recto',
+    label: '1 · Recto (0°)',
     apply: () => sim.setRings(0, 180),
-    note: (a) =>
-      `Las cuñas quedan opuestas (φ = 180°). La inclinación de una anula la de la otra y el frente queda alineado con el cuerpo: 0° de ${fmt(2 * a, 0)}° posibles.`,
+    note: () =>
+      'Con ψ = 0° (φ = 180°) las bridas oblicuas de 10° quedan opuestas y el cabezal apunta recto (β = 0°).',
   },
   {
-    id: 'half',
-    label: '2 · Gira la cuña 1',
-    apply: () => sim.setRings(90, 90),
+    id: 'operacion',
+    label: '2 · Operación (1,7°)',
+    apply: () => sim.setPilotSteer(90, 1.7),
     note: () =>
-      'Al girar los anillos dejan de anularse. El frente se inclina una parte del máximo, en la dirección que marca el giro de la primera cuña.',
+      'Límite operativo nominal (β ≤ 1,7°): M1 orienta el plano vertical y M2 gira la brida oblicua para seguir la trayectoria en U.',
+  },
+  {
+    id: 'maniobra',
+    label: '3 · Maniobra (5°)',
+    apply: () => sim.setPilotSteer(90, 5),
+    note: () =>
+      'Inclinación de maniobra (β = 5°): coincide con la rampa de lanzamiento a −5° y la curva mínima exigida por NABC 2027.',
   },
   {
     id: 'max',
-    label: '3 · Máximo',
-    apply: () => sim.setRings(90, 0),
-    note: (a) =>
-      `Con las dos cuñas alineadas (φ = 0°) las inclinaciones se suman: ${fmt(a, 0)}° + ${fmt(a, 0)}° = ${fmt(2 * a, 0)}°. El doble de los 5° que exige la curva de la competencia.`,
-  },
-  {
-    id: 'left',
-    label: '4 · Izquierda',
-    apply: () => sim.setPilotSteer(180, 8),
+    label: '4 · Tope (10°)',
+    apply: () => sim.setPilotSteer(270, 10),
     note: () =>
-      'Para apuntar a cualquier dirección basta coordinar el giro de los dos anillos. No hay pistones, bombas ni aceite a presión en el túnel.',
+      'Tope por software y finales de carrera (β = 10°). El cabezal va apernado a la brida delantera y rueda con ella, sin hidráulica.',
   },
 ];
 
@@ -49,14 +50,14 @@ function Theory({ alpha, onClose }: { alpha: number; onClose: () => void }) {
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, [onClose]);
-  const R = 2.0 / (2 * Math.sin(((2 * alpha) * Math.PI) / 360));
+  const R = 2.3 / (2 * Math.sin((MAX_STEER_TILT_DEG * Math.PI) / 360));
   return (
     <div className="modal-back" onClick={onClose}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label="Cómo funciona la dirección" onClick={(e) => e.stopPropagation()}>
+      <div className="modal" role="dialog" aria-modal="true" aria-label="Cómo funciona el Director" onClick={(e) => e.stopPropagation()}>
         <div className="panel-head">
           <span className="sq" />
           <span className="t-title" style={{ fontSize: 18 }}>
-            Cómo gira B.I.C.H.O.
+            Director · Mando polar M1/M2
           </span>
           <button type="button" className="btn sm" style={{ marginLeft: 'auto' }} onClick={onClose}>
             Cerrar
@@ -64,26 +65,19 @@ function Theory({ alpha, onClose }: { alpha: number; onClose: () => void }) {
         </div>
         <div className="panel-body">
           <p>
-            Entre el reductor de fricción y el cabezal hay una base fija y dos anillos cortados en cuña de {fmt(alpha, 0)}°. Cada anillo
-            gira por su lado con un motor eléctrico. Es el mismo principio de los prismas de Risley y de la tobera giratoria del F-35B.
+            Entre el reductor de fricción delantero y el cabezal hay una junta articulada de 916 mm con dos servomotores SEW CMP (M1 y M2)
+            sobre rodamientos de 66 bolas (corona Z76 / piñón Z14 m4) y una brida oblicua cortada a {fmt(alpha, 0)}°.
           </p>
-          <div className="eq">{`Q = Rz(θ₁) · Ry(α) · Rz(φ) · Ry(α)
-
-cos δ = cos²α − sin²α · cos φ      (δ: inclinación del frente)
-δ = 0      cuando φ = 180°  (cuñas opuestas)
-δ = 2α     cuando φ = 0°    (cuñas alineadas)`}</div>
+          <div className="eq">{`β = acos(cos²${fmt(alpha, 0)}° + sen²${fmt(alpha, 0)}° · cos ψ)      (ψ = 180° − φ)
+Operación ≤ 1,7° · Maniobra ≤ 5° · Máximo = ${MAX_STEER_TILT_DEG}°`}</div>
           <p>
-            La dirección hacia la que apunta el frente la fija θ₁ (giro del primer anillo) más un desfase que depende de φ. La cinemática
-            inversa resuelve, para cualquier dirección pedida, qué ángulo debe tener cada anillo. Eso es lo que hace el diagrama polar.
+            M1 orienta el plano de inclinación y M2 gira la brida oblicua delantera. El cabezal va apernado directamente a la brida delantera
+            y rueda con ella (sin cardán ni 3.er rodamiento). Por el centro pasan el slurry de 2", el agua Ø25 y el lazo del cable de M2.
           </p>
-          <div className="eq">{`R = L / (2 · sin(δ/2))      L ≈ 2 m (base efectiva, aproximada)
-δ = ${fmt(2 * alpha, 0)}°  →  R ≈ ${fmt(R, 1)} m`}</div>
+          <div className="eq">{`R = L / (2 · sin(β/2))      L ≈ 2,3 m (tramo rígido en Ensamble 2)
+β = ${MAX_STEER_TILT_DEG}°  →  R ≈ ${fmt(R, 1)} m`}</div>
           <p>
-            El reglamento pide girar al menos 5° después de los primeros 5 m. Con {fmt(2 * alpha, 0)}° de capacidad, la curva se cumple con
-            margen y sin hidráulica.
-          </p>
-          <p style={{ fontSize: 13, color: 'var(--text-3)' }}>
-            El radio de curva usa una base efectiva supuesta; el valor real depende del suelo y de la máquina terminada.
+            En NABC 2027, B.I.C.H.O. describe una trayectoria en U vertical: entra por la rampa a −5°, se nivela y sube +5° al final.
           </p>
         </div>
       </div>
@@ -113,7 +107,7 @@ export function SteeringPanel() {
         <div className="panel-head">
           <span className="sq" />
           <span className="t-title" style={{ fontSize: 16 }}>
-            Dirección Risley
+            Director · M1 / M2
           </span>
           <button type="button" className="btn sm" style={{ marginLeft: 'auto' }} onClick={() => store.set({ theoryOpen: true })}>
             <Icon.info /> Teoría
@@ -123,6 +117,7 @@ export function SteeringPanel() {
           <div className="pad-wrap">
             <PolarPad
               alphaDeg={a}
+              maxTiltDeg={MAX_STEER_TILT_DEG}
               kin={snap.kin}
               size={190}
               onSteer={(az, t) => {
@@ -132,9 +127,9 @@ export function SteeringPanel() {
             />
             <div className="readouts">
               <div>
-                <div className="t-label">Inclinación δ</div>
+                <div className="t-label">Inclinación β</div>
                 <div className="t-num">
-                  {fmt(snap.pilotTiltDeg, 1)}°<small>/ {fmt(2 * a, 0)}°</small>
+                  {fmt(snap.pilotTiltDeg, 1)}°<small>/ {MAX_STEER_TILT_DEG}°</small>
                 </div>
               </div>
               <div>
@@ -164,7 +159,7 @@ export function SteeringPanel() {
           </div>
 
           <Slider
-            label="Cuña 1 · θ₁"
+            label="Motor M1 · θ₁"
             value={Math.round(sim.theta1Target)}
             min={0}
             max={359}
@@ -175,27 +170,14 @@ export function SteeringPanel() {
             }}
           />
           <Slider
-            label="Cuña 2 relativa · φ"
+            label="Motor M2 · φ (180° = recto)"
             value={Math.round(sim.phiTarget)}
-            min={0}
-            max={359}
+            min={120}
+            max={240}
             unit="°"
             onChange={(v) => {
               store.set({ activeStageId: null });
               sim.setRings(sim.theta1Target, v);
-            }}
-          />
-          <Slider
-            label="Ángulo de cada cuña · α"
-            value={a}
-            min={3}
-            max={8}
-            step={0.5}
-            unit="°"
-            display={fmt(a, 1)}
-            onChange={(v) => {
-              sim.setAlpha(v);
-              sim.setRings(sim.theta1Target, sim.phiTarget);
             }}
           />
 
@@ -226,7 +208,7 @@ export function SteeringPanel() {
           <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap' }}>
             <Toggle label="Guías" on={showGuides} onChange={(v) => store.set({ showGuides: v })} />
             <button type="button" className="btn sm" onClick={() => {
-              sim.setAlpha(5);
+              sim.setAlpha(OBLIQUE_JOINT_DEG);
               sim.setRings(0, 180);
               store.set({ activeStageId: 'neutral', explode: 0 });
             }}>

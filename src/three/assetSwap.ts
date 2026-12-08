@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import type { ModuleId } from '../sim/machine';
+import { LAYOUT, OBLIQUE_JOINT_DEG, type ModuleId } from '../sim/machine';
 import type { BichoModel } from './BichoModel';
 import type { MatKind } from './materials';
 
@@ -22,6 +22,7 @@ type Target =
   | 'cuna1'
   | 'cuna2'
   | 'reductor'
+  | 'reductor-trasero'
   | 'propulsor'
   | 'orugas'
   | 'bolsa'
@@ -63,6 +64,7 @@ const MAT_FOR: Record<Target, MatKind> = {
   cuna1: 'paintOrange',
   cuna2: 'paintOrangeLight',
   reductor: 'gunmetal',
+  'reductor-trasero': 'gunmetal',
   propulsor: 'steelCan',
   orugas: 'rubber',
   bolsa: 'bag',
@@ -78,6 +80,7 @@ const MODULE_OF: Record<Target, ModuleId> = {
   cuna1: 'direccion',
   cuna2: 'direccion',
   reductor: 'reductor',
+  'reductor-trasero': 'reductor',
   propulsor: 'propulsion',
   orugas: 'propulsion',
   bolsa: 'propulsion',
@@ -128,9 +131,18 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
   holder.position.set(...(cfg.offset ?? [0, 0, 0]));
   holder.add(gltf.scene);
 
-  // Pose neutra para adjuntar sin saltos
+  // Pose neutra completa para adjuntar sin saltos aunque bicho.glb tarde en cargar en red
   const st = model.steering;
-  st.apply(0, 180, 5, 0);
+  model.rear.group.position.set(0, 0, LAYOUT.rear.z0);
+  model.reductorTrasero.group.position.set(0, 0, LAYOUT.reductorTrasero.z0);
+  model.muck.group.position.set(0, 0, 0);
+  model.propulsor.group.position.set(0, 0, LAYOUT.propulsor.z0);
+  model.reductor.group.position.set(0, 0, LAYOUT.reductor.z0);
+  model.steering.group.position.set(0, 0, LAYOUT.steeringBase.z0);
+  model.cutter.drive.position.set(0, 0, 0);
+  model.cutter.head.position.set(0, 0, LAYOUT.cutterDriveLength);
+  model.cutter.spinner.rotation.set(0, 0, 0);
+  st.apply(0, 180, OBLIQUE_JOINT_DEG, 0);
   model.root.add(holder);
   model.root.updateMatrixWorld(true);
 
@@ -141,6 +153,7 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
     cuna1: st.wedge1Pivot,
     cuna2: st.wedge2Pivot,
     reductor: model.reductor.group,
+    'reductor-trasero': model.reductorTrasero.group,
     propulsor: model.propulsor.group,
     orugas: model.propulsor.group,
     bolsa: model.propulsor.group,
@@ -170,10 +183,14 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
     targets[t].attach(node);
     replaced.add(t);
     if (!cfg.keepMaterials) {
-      const mat = model.factory.make(MAT_FOR[t], { shell: t === 'bolsa' || t === 'propulsor' || t === 'casing' });
+      const mat = model.factory.make(MAT_FOR[t], { shell: t === 'bolsa' || t === 'casing' });
       node.traverse((c) => {
         const m = c as THREE.Mesh;
-        if (m.isMesh) m.material = mat;
+        if (m.isMesh) {
+          m.material = mat;
+          m.castShadow = true;
+          m.receiveShadow = true;
+        }
       });
     }
     model.groups[MODULE_OF[t]].push(node);
@@ -196,7 +213,11 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
   if (replaced.has('cuna2')) hideIn(st.wedge2Pivot, [st.wedge2FrontMount]);
   if (replaced.has('direccion-base')) hideIn(st.group, [st.wedge1Pivot]);
   if (replaced.has('reductor')) hideIn(model.reductor.group);
-  if (replaced.has('propulsor')) hideIn(model.propulsor.group, [model.propulsor.tracks, model.propulsor.bag]);
+  if (replaced.has('reductor-trasero')) hideIn(model.reductorTrasero.group);
+  if (replaced.has('propulsor')) {
+    hideIn(model.propulsor.group, [model.propulsor.bag]);
+    model.propulsor.tracks.visible = false;
+  }
   if (replaced.has('orugas')) model.propulsor.tracks.visible = false;
   if (replaced.has('bolsa')) model.propulsor.bag.visible = false;
   if (replaced.has('casing')) hideIn(model.rear.group);

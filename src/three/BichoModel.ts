@@ -33,6 +33,7 @@ export class BichoModel {
   cutter: CutterBuild;
   steering: SteeringBuild;
   reductor: ReductorBuild;
+  reductorTrasero: ReductorBuild;
   propulsor: PropulsorBuild;
   rear: ReturnType<typeof buildRear>;
   muck: MuckBuild;
@@ -55,12 +56,22 @@ export class BichoModel {
 
     this.rear = buildRear(f);
     this.muck = buildMuck(f);
+    this.reductorTrasero = buildReductor(f);
+    this.reductorTrasero.group.name = 'reductorTrasero';
+    this.reductorTrasero.group.position.z = LAYOUT.reductorTrasero.z0;
     this.propulsor = buildPropulsor(f);
     this.reductor = buildReductor(f);
     this.steering = buildSteering(f);
     this.cutter = buildCutter(f);
 
-    this.root.add(this.rear.group, this.muck.group, this.propulsor.group, this.reductor.group, this.steering.group);
+    this.root.add(
+      this.rear.group,
+      this.muck.group,
+      this.reductorTrasero.group,
+      this.propulsor.group,
+      this.reductor.group,
+      this.steering.group
+    );
     this.steering.frontRoll.add(this.cutter.drive, this.cutter.head);
 
     // Grupos por módulo (para atenuar). El casing del cabezal pertenece al módulo cabezal.
@@ -74,7 +85,7 @@ export class BichoModel {
     this.groups = {
       cabezal: [this.cutter.drive, this.cutter.head],
       direccion: steeringParts,
-      reductor: [this.reductor.group],
+      reductor: [this.reductor.group, this.reductorTrasero.group],
       propulsion: [this.propulsor.group],
       casing: [this.rear.group],
       muck: [this.muck.group],
@@ -90,18 +101,19 @@ export class BichoModel {
     markProcedural(this.root);
   }
 
-  /** Longitud total aproximada (para encuadres). */
-  static readonly LENGTH = 2.85;
-  static readonly CENTER_Z = 1.3;
+  /** Longitud total aproximada (Ensamble 2.step: 3,54 m). */
+  static readonly LENGTH = 3.56;
+  static readonly CENTER_Z = 1.77;
 
   update(sim: Simulation, fr: ModelFrame) {
     const e = fr.explode;
     // Separación axial de los módulos
-    this.rear.group.position.z = LAYOUT.rear.z0 - 0.42 * e;
+    this.rear.group.position.z = LAYOUT.rear.z0 - 0.5 * e;
+    this.reductorTrasero.group.position.z = LAYOUT.reductorTrasero.z0 - 0.24 * e;
     this.muck.group.position.set(0, -0.32 * e, -0.2 * e);
     this.propulsor.group.position.z = LAYOUT.propulsor.z0;
-    this.reductor.group.position.z = LAYOUT.reductor.z0 + 0.22 * e;
-    this.steering.group.position.z = LAYOUT.steeringBase.z0 + 0.42 * e;
+    this.reductor.group.position.z = LAYOUT.reductor.z0 + 0.24 * e;
+    this.steering.group.position.z = LAYOUT.steeringBase.z0 + 0.48 * e;
     this.cutter.drive.position.z = 0.08 * e;
     this.cutter.head.position.z = LAYOUT.cutterDriveLength + 0.36 * e;
 
@@ -112,6 +124,7 @@ export class BichoModel {
     this.cutter.updateJets(fr.jetsOn, fr.jetIntensity, fr.dt);
     this.propulsor.update(sim.trackPhase, sim.bagPhase);
     this.reductor.update(sim.bagPhase);
+    this.reductorTrasero.update(sim.bagPhase);
     this.muck.update(sim.conveyorPhase, fr.muckLoad);
 
     // Plano de corte en coordenadas de mundo

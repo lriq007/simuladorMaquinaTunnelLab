@@ -1,10 +1,11 @@
 /**
- * B.I.C.H.O. — datos de la máquina.
- * Fuente: Contexto_Proyecto_BICHO.md (16 nov 2026). Las cifras con "≈" son estimaciones
- * y las marcadas "por confirmar" no están validadas.
+ * B.I.C.H.O. — datos de la máquina (CAD Ensamble 2.step del 8-dic-2026 13:35, commit 4a39751).
+ * Fuente canónica: creacionUDDTunnelLab/_bmad-output/specs/spec-bicho-final/SPEC.md,
+ * modulos.md, tabla-parametros-v2.md, informe/comun/ficha-cuerpo.tex y docs/Ensamble 2.step.
  *
  * Sistema de coordenadas de la máquina (metros): +Z hacia adelante (frente de excavación),
- * +Y arriba. z = 0 es la cara trasera del módulo de casing y soporte.
+ * +Y arriba. z = 0 es la cara trasera de la pila de casing plegable (Y_CAD = -1135 mm).
+ * Relación con CAD: z = Y_CAD + 1.135 m.
  */
 
 export type ModuleId =
@@ -15,26 +16,34 @@ export type ModuleId =
   | 'casing'
   | 'muck';
 
-/** Rangos axiales (z) de cada módulo en metros. */
+/** Rangos axiales (z) de cada módulo en metros, medidos directamente desde Ensamble 2.step. */
 export const LAYOUT = {
-  rear: { z0: 0.0, z1: 0.25 },
-  propulsor: { z0: 0.25, z1: 1.75 },
-  reductor: { z0: 1.75, z1: 1.83 },
-  steeringBase: { z0: 1.83, z1: 1.95 },
-  wedgeLength: 0.18,
-  cutterDriveLength: 0.37,
-  cutterheadLength: 0.1,
+  rear: { z0: 0.0, z1: 0.285 },
+  reductorTrasero: { z0: 0.273, z1: 0.411 },
+  propulsor: { z0: 0.385, z1: 1.885 },
+  reductor: { z0: 1.859, z1: 1.997 },
+  steeringBase: { z0: 1.985, z1: 2.292 },
+  wedge1Length: 0.378, // M1 (z=2.292) → junta oblicua M2 (z=2.670)
+  wedge2Length: 0.201, // junta oblicua M2 (z=2.670) → brida cabezal (z=2.871)
+  wedgeLength: 0.29, // referencia media para geometría procedural de respaldo
+  cutterDriveLength: 0.565, // z=2.871 → 3.436
+  cutterheadLength: 0.1, // z=3.436 → 3.536
   /** Radio exterior de corte (Ø500). */
   cutRadius: 0.25,
-  /** Radio de los módulos rígidos (Ø480). */
-  bodyRadius: 0.24,
-  /** Radio del casing interior (Ø350). */
-  innerRadius: 0.175,
-  /** Espina central ≈Ø168. */
-  spineRadius: 0.084,
+  /** Radio del cuerpo rígido (Ø500 según Ensamble 2.step). */
+  bodyRadius: 0.25,
+  /** Radio interior de estructura del propulsor (Ø348). */
+  innerRadius: 0.174,
+  /** Tubo central de aluminio del propulsor (Ø172). */
+  spineRadius: 0.086,
 } as const;
 
-export const WEDGE_ALPHA_DEG = 5; // 2 × 5° = 10° de giro máximo
+/** Ángulo de la junta oblicua del Director en Ensamble 2.step (10°). */
+export const OBLIQUE_JOINT_DEG = 10;
+/** Límite máximo de inclinación del frente (operación ≤1,7° · maniobra ≤5° · máximo 10°). */
+export const MAX_STEER_TILT_DEG = 10;
+/** Equivalente en semi-ángulo de cuña para el diagrama polar (2 × 5° = 10° máx.). */
+export const WEDGE_ALPHA_DEG = 5;
 
 export interface SpecRow {
   label: string;
@@ -60,97 +69,103 @@ export const MODULES: ModuleSpec[] = [
     id: 'cabezal',
     index: '01',
     name: 'Cabezal',
-    tagline: 'Hidroescudo rotativo',
+    tagline: 'Corte mecánico A2 · bidireccional',
     description:
-      'El cabezal gira y lanza chorros de agua a presión que erosionan el suelo. Dos motores laterales mueven una corona coaxial al eje.',
-    hero: { value: 'Ø500', unit: 'MM', caption: 'Diámetro de corte' },
+      'Disco Ø500×20 con 12 rastras, cola de pez central y 4 paletas agitadoras. Dos servomotores de 2,2 kW con planetarios 70:1 mueven una corona m4 z64 (i = 224) a 6 rpm nominales, con 6 inyectores fijos de lavado a baja presión.',
+    hero: { value: 'Ø500', unit: 'MM', caption: '6 rpm · 30 mm/min nominal' },
     specs: [
-      { label: 'Piezas de erosión', value: '8' },
-      { label: 'Motores', value: '2', note: 'Piñón sobre corona Ø240–300' },
-      { label: 'Casing de accionamiento', value: 'Ø480 × 370', unit: 'mm' },
-      { label: 'Masa estimada', value: '≈60–80', unit: 'kg' },
+      { label: 'Rastras de corte', value: '12', note: '8 interiores + 2 calibre + 2 arco interior' },
+      { label: 'Transmisión', value: 'i = 224', note: '2× 2,2 kW + planetarios 70:1 + z20/z64' },
+      { label: 'Torque op. / pico', value: '3 / 4,5', unit: 'kN·m', note: 'Fusible: anillo cónico 50×80' },
+      { label: 'Envolvente', value: 'Ø500 × 699', unit: 'mm', note: 'Lata 0,8 mm · 6 inyectores agua' },
+      { label: 'Masa estimada', value: '≈160', unit: 'kg' },
     ],
     complexity: 'Media-alta',
-    risk: 'Sellar la junta rotativa de agua y validar el rendimiento del chorro en arcilla.',
+    risk: 'Sobrecorte de rastras de calibre (≈Ø495 vs cuerpo Ø500) y corregir toma de slurry de 1" a 2" en el CAD.',
   },
   {
     id: 'direccion',
     index: '02',
-    name: 'Dirección',
-    tagline: 'Dos anillos en cuña · Risley',
+    name: 'Director',
+    tagline: 'Mando polar M1/M2 · junta oblicua 10°',
     description:
-      'Una base fija y dos anillos con cuña giran cada uno por su lado. Según cómo se combinen, el frente apunta hasta 10° en cualquier dirección. Sin hidráulica.',
-    hero: { value: '10°', unit: '', caption: 'En cualquier dirección' },
+      'Dos servos SEW CMP sobre rodamientos de 66 bolas (Z76/Z14 m4). M1 orienta el plano y M2 gira la brida oblicua de 10° para cabecear el frente hasta 10° (≤1,7° en operación). El cabezal va apernado y rueda con la dirección, sin hidráulica.',
+    hero: { value: '10°', unit: '', caption: 'Operación ≤1,7° · maniobra ≤5°' },
     specs: [
-      { label: 'Cuña por anillo', value: '5°', note: '5° + 5° = 10° máx.' },
-      { label: 'Accionamiento', value: 'Eléctrico', note: 'Sin bomba ni aceite a presión' },
-      { label: 'Envolvente', value: 'Ø480 × ≈490', unit: 'mm' },
-      { label: 'Masa estimada', value: '≈30–50', unit: 'kg' },
+      { label: 'Junta oblicua', value: '10°', note: 'β = acos(cos²10° + sen²10°·cos ψ)' },
+      { label: 'Accionamiento', value: '2× SEW CMP', note: 'Corona Z76 / piñón Z14 m4 · encoders' },
+      { label: 'Envolvente', value: 'Ø500 × 916', unit: 'mm', note: 'Tiras 20×20×2 · patrón de 5' },
+      { label: 'Masa estimada', value: '≈185', unit: 'kg' },
     ],
     complexity: 'Media',
-    risk: 'Precisión de anillos y rodamientos; control que traduzca el giro de los anillos en el ángulo del cabezal.',
+    risk: 'Validar FEA a torsión del esqueleto de tiras 20×20×2 y definir aletas anti-giro tipo tiburón.',
   },
   {
     id: 'reductor',
     index: '03',
-    name: 'Reductor de fricción',
-    tagline: 'Tope de rodadura',
+    name: 'Reductores de fricción',
+    tagline: '2 topes de rodadura + motores propulsor',
     description:
-      'Disco con rodillos delante del propulsor. Hace de tope para que la bolsa toroidal ruede en vez de deslizar.',
-    hero: { value: '≈60', unit: 'RODILLOS', caption: 'En el perímetro' },
+      'Dos reductores iguales delante y detrás del propulsor (Y ±724–862 mm). Cada uno lleva 57 rodillos UHMW en 3 filas para que la bolsa ruede sin deslizar, y aloja un motor del propulsor con freno y caja angular.',
+    hero: { value: '2 × 57', unit: 'RODILLOS', caption: 'UHMW Ø24×16 en 3 filas' },
     specs: [
-      { label: 'Diámetro', value: 'Ø500', unit: 'mm' },
-      { label: 'Masa estimada', value: '≈10–15', unit: 'kg' },
+      { label: 'Diámetro / largo', value: 'Ø501,6 × 138', unit: 'mm', note: 'Delantero (empuje) y trasero (retroceso)' },
+      { label: 'Filas de rodillos', value: '3', note: 'Radios 192 / 214 / 236 mm' },
+      { label: 'Motor integrado', value: '1 c/u', note: 'Motor con freno Ø52×120 + caja angular' },
+      { label: 'Masa estimada', value: '≈40', unit: 'kg c/u' },
     ],
     complexity: 'Media',
-    risk: 'Desgaste de rodillos contra la bolsa.',
+    risk: 'Desgaste de rodillos UHMW bajo carga (≈15 kN delantero) y verificar holgura del diámetro Ø501,6.',
   },
   {
     id: 'propulsion',
     index: '04',
     name: 'Propulsión',
-    tagline: 'Bolsa toroidal y orugas',
+    tagline: 'Bolsa toroidal · 10 orugas · 2 motores',
     description:
-      'Una bolsa toroidal inflada presiona contra el túnel. Diez orugas internas la hacen rodar, como una oruga de tanque inflable. El empuje nace en la propia máquina.',
-    hero: { value: '10', unit: 'ORUGAS', caption: 'Movidas por 5 motores' },
+      'Bolsa toroidal de lona poliéster/PVC tipo III (≤25 psi nominal) que presiona contra el túnel. Diez orugas (2×5 de 136 mm) movidas por 2 motores vía tubo central de aluminio Ø172 la hacen rodar contra los dos reductores.',
+    hero: { value: '10', unit: 'ORUGAS', caption: '2 secciones × 5 · 2 motores' },
     specs: [
-      { label: 'Bolsa', value: 'Ø500 / Ø350 × 1.500', unit: 'mm' },
-      { label: 'Eslabones', value: '≈870', note: 'Paso 14,2 mm' },
-      { label: 'Casing', value: 'Acero 0,8', unit: 'mm', note: 'Compuertas magnéticas' },
-      { label: 'Masa estimada', value: '≈100–140', unit: 'kg' },
+      { label: 'Bolsa toroidal', value: 'Ø525 × 1.500', unit: 'mm', note: 'Lona tipo III · ≤25 psi (≤50 arcilla dura)' },
+      { label: 'Orugas', value: '10 × 136', unit: 'mm', note: '87 eslabones paso 14,2 mm · ruedas Ø76' },
+      { label: 'Transmisión', value: 'Z15 / Z100', note: 'Tubo central Ø172×3 + caja angular por oruga' },
+      { label: 'Masa estimada', value: '≈130', unit: 'kg' },
     ],
     complexity: 'Alta',
-    risk: 'Espacio por motor (≈75 × 48 × 45 mm), arrugas de la bolsa y cumplimiento neumático.',
+    risk: 'Par de las cajas angulares 1:1 (≈3–8 N·m vs 62–99 N·m requeridos por rueda) y validar efecto propulsor en banco.',
   },
   {
     id: 'casing',
     index: '05',
-    name: 'Casing y soporte',
-    tagline: 'Estructura trasera',
+    name: 'Casing plegable',
+    tagline: 'Anillos autodesplegables + rampa 5°',
     description:
-      'Sostiene el túnel detrás de la máquina y aloja las líneas de servicio. El casing se despliega a medida que avanza.',
-    hero: { value: 'Ø350', unit: 'MM', caption: 'Lata de acero 0,8 mm' },
+      'Módulos plegables de 85 mm apilados en la cola (5 en CAD) unidos al reductor trasero por un anillo de enlace. Al avanzar se sueltan y sus 8 aletas abren hasta Ø573 contra el terreno, sin relleno. Lanzamiento desde rampa de 4 m a −5° con winche y 4 eco-blocks.',
+    hero: { value: 'Ø573', unit: 'MM', caption: 'Apertura de 8 aletas por módulo' },
     specs: [
-      { label: 'Unión', value: 'Soldadura de tapón' },
-      { label: 'Masa estimada', value: '≈30–60', unit: 'kg' },
+      { label: 'Módulo plegable', value: 'Ø500 × 85', unit: 'mm', note: '4+4 aletas · faldón fleje 3 mm' },
+      { label: 'Pila en CAD', value: '5 módulos', note: '265 mm + anillo de enlace 60 mm' },
+      { label: 'Rampa lanzamiento', value: '4,0 m · 5°', note: 'Huella 10,8×2,03 m · winche + 4 eco-blocks' },
+      { label: 'Masa estimada', value: '≈58', unit: 'kg', note: 'Pila de 5 + anillo de enlace' },
     ],
     complexity: 'Media',
-    risk: 'Factor de seguridad alto (≈10) o ensayos que lo respalden; la lata delgada es débil a la torsión.',
+    risk: 'Definir cantidad de módulos para 30 m, paso desplegado y demostrar FS ≈ 10 (≈250 kPa) en caja de arena.',
   },
   {
     id: 'muck',
     index: '06',
-    name: 'Extracción de material',
-    tagline: 'Palas y poleas',
+    name: 'Extracción · Slurry',
+    tagline: 'Línea continua de 2" hasta superficie',
     description:
-      'Palas montadas en una cadena que corre sobre poleas recogen el material erosionado en el frente y lo trasladan hacia atrás, hasta el portal.',
-    hero: { value: '≈6–8', unit: 'M³', caption: 'De suelo en 30 m' },
+      'El suelo cortado se lava con agua a baja presión de los 6 inyectores del cabezal y sale como slurry por la toma inferior con colador, cruzando el director y el propulsor por una línea de 2" hasta la superficie.',
+    hero: { value: '2"', unit: 'SLURRY', caption: '≈6–8 m³ de suelo en 30 m' },
     specs: [
-      { label: 'Mecanismo', value: 'Palas sobre poleas' },
-      { label: 'Masa estimada', value: 'Por confirmar' },
+      { label: 'Línea de barro', value: '2"', note: 'Continua en los 30 m de umbilical' },
+      { label: 'Línea de agua', value: 'Ø25', unit: 'mm', note: '6 inyectores fijos al ras (baja presión)' },
+      { label: 'Volumen total', value: '≈6–8', unit: 'm³', note: 'Sección Ø500 × 30 m' },
     ],
     complexity: 'Media-baja',
-    risk: 'Caudal de material frente al avance; atascos si el frente produce más de lo que se retira.',
+    risk: 'Definir caudal de agua, relación agua/suelo y evitar taponamientos en 30 m de manguera de 2".',
   },
 ];
 
@@ -159,8 +174,8 @@ export const MODULE_BY_ID: Record<ModuleId, ModuleSpec> = Object.fromEntries(
 ) as Record<ModuleId, ModuleSpec>;
 
 export const HERO_STATS = [
-  { value: 'Ø500', unit: 'MM', caption: 'Diámetro de corte' },
-  { value: '≈300', unit: 'KG', caption: 'Peso estimado' },
-  { value: '10°', unit: '', caption: 'De giro sin hidráulica' },
-  { value: '30', unit: 'M', caption: 'Meta de excavación' },
+  { value: 'Ø500', unit: 'MM', caption: 'Diámetro de corte y cuerpo' },
+  { value: '3,56', unit: 'M', caption: 'Largo total (Ensamble 2)' },
+  { value: '≈600', unit: 'KG', caption: 'Masa estimada (550–650)' },
+  { value: '30', unit: 'M', caption: 'Meta NABC 2027 (curva ≥5°)' },
 ];

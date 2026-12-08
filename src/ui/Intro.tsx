@@ -17,7 +17,7 @@ export function Intro() {
       </div>
       <span className="logo logo-mask" role="img" aria-label="B.I.C.H.O. by Tunnel Lab" style={{ maskImage: `url(${logo})`, WebkitMaskImage: `url(${logo})` }} />
       <p className="lead">
-        Tuneladora eléctrica de Ø500 mm. Hidroescudo, dirección por anillos en cuña y propulsión con bolsa toroidal.
+        Tuneladora eléctrica de Ø500 mm (Ensamble 2). Cabezal mecánico A2, director polar M1/M2 de 10°, propulsión con bolsa toroidal y casing plegable.
       </p>
       <div className="hero-stats">
         {HERO_STATS.map((s) => (

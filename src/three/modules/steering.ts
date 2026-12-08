@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { MaterialFactory } from '../materials';
-import { LAYOUT } from '../../sim/machine';
+import { LAYOUT, OBLIQUE_JOINT_DEG } from '../../sim/machine';
 import { createBeveledWedgeGeometry } from '../wedgeGeometry';
 import { anchor, cylZ, gearTeeth, ringZ, shadowed } from './util';
 
@@ -29,7 +29,8 @@ export interface SteeringBuild {
 export function buildSteering(f: MaterialFactory): SteeringBuild {
   const R = LAYOUT.bodyRadius;
   const baseLen = LAYOUT.steeringBase.z1 - LAYOUT.steeringBase.z0;
-  const WL = LAYOUT.wedgeLength;
+  const W1 = LAYOUT.wedge1Length;
+  const W2 = LAYOUT.wedge2Length;
 
   const group = new THREE.Group();
   group.name = 'steering';
@@ -57,9 +58,9 @@ export function buildSteering(f: MaterialFactory): SteeringBuild {
   const wallMat1 = f.make('paintOrange');
   const capMat = gunmetal;
   const faceMat1 = f.make('chrome');
-  let alphaBuilt = 5;
+  let alphaBuilt = OBLIQUE_JOINT_DEG;
   const wedge1Mesh = new THREE.Mesh(
-    createBeveledWedgeGeometry(R, WL, THREE.MathUtils.degToRad(alphaBuilt), 128),
+    createBeveledWedgeGeometry(R, W1, THREE.MathUtils.degToRad(alphaBuilt), 128),
     [wallMat1, capMat, faceMat1]
   );
   wedge1Pivot.add(wedge1Mesh);
@@ -84,7 +85,7 @@ export function buildSteering(f: MaterialFactory): SteeringBuild {
   wedge1FrontMount.add(wedge2Pivot);
   const wallMat2 = f.make('aluminum');
   const wedge2Mesh = new THREE.Mesh(
-    createBeveledWedgeGeometry(R - 0.001, WL, THREE.MathUtils.degToRad(alphaBuilt), 128),
+    createBeveledWedgeGeometry(R - 0.001, W2, THREE.MathUtils.degToRad(alphaBuilt), 128),
     [wallMat2, capMat, faceMat1]
   );
   wedge2Pivot.add(wedge2Mesh);
@@ -116,7 +117,7 @@ export function buildSteering(f: MaterialFactory): SteeringBuild {
   group.add(pinion1, pinion2);
 
   shadowed(group);
-  const a = anchor('direccion', 0, 0.3, 0.2);
+  const a = anchor('direccion', 0, 0.34, 0.45);
   group.add(a);
 
   const apply = (theta1Deg: number, phiDeg: number, alphaDeg: number, gap: number) => {
@@ -125,20 +126,22 @@ export function buildSteering(f: MaterialFactory): SteeringBuild {
       const ar = THREE.MathUtils.degToRad(alphaDeg);
       wedge1Mesh.geometry.dispose();
       wedge2Mesh.geometry.dispose();
-      wedge1Mesh.geometry = createBeveledWedgeGeometry(R, WL, ar, 128);
-      wedge2Mesh.geometry = createBeveledWedgeGeometry(R - 0.001, WL, ar, 128);
+      wedge1Mesh.geometry = createBeveledWedgeGeometry(R, W1, ar, 128);
+      wedge2Mesh.geometry = createBeveledWedgeGeometry(R - 0.001, W2, ar, 128);
     }
     const t1 = THREE.MathUtils.degToRad(theta1Deg);
     const ph = THREE.MathUtils.degToRad(phiDeg);
     const al = THREE.MathUtils.degToRad(alphaDeg);
     wedge1Pivot.position.z = baseLen + gap * 0.4;
     wedge1Pivot.rotation.set(0, 0, t1);
-    wedge1FrontMount.position.set(0, 0, WL + gap);
+    wedge1FrontMount.position.set(0, 0, W1 + gap);
     wedge1FrontMount.rotation.set(0, al, 0);
     wedge2Pivot.rotation.set(0, 0, ph);
-    wedge2FrontMount.position.set(0, 0, WL + gap);
+    wedge2FrontMount.position.set(0, 0, W2 + gap);
     wedge2FrontMount.rotation.set(0, al, 0);
-    frontRoll.rotation.set(0, 0, -(t1 + ph));
+    // El cabezal va apernado a la brida delantera (sin 3.er rodamiento ni cardán, SPEC-bicho-final).
+    // A φ=180°, Rz(-π) deja el frame del cabezal alineado con +X/+Y/+Z en pose neutra.
+    frontRoll.rotation.set(0, 0, -Math.PI);
     pinion1.rotation.z = -t1 * ((R - 0.03) / 0.02);
     pinion2.rotation.z = -ph * ((R - 0.03) / 0.02);
   };

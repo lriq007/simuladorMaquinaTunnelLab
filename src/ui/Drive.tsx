@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { MAX_STEER_TILT_DEG } from '../sim/machine';
 import { sim } from '../sim/instance';
 import { LIMITS, pilotDirectionLabel } from '../sim/physics';
 import { store, useUi, type DriveCamera } from '../state/store';
@@ -8,8 +9,8 @@ import { PolarPad } from './PolarPad';
 
 const BOTTLENECK: Record<string, string> = {
   orugas: 'Limita: velocidad de orugas',
-  erosion: 'Limita: erosión del cabezal',
-  palas: 'Limita: extracción de material',
+  erosion: 'Limita: corte del cabezal',
+  palas: 'Limita: bomba de slurry 2"',
   adherencia: 'Limita: adherencia de la bolsa',
   motores: 'Limita: fuerza de los motores',
   detenida: 'Máquina detenida',
@@ -140,11 +141,12 @@ export function DrivePanel() {
 
         <section aria-label="Dirección">
           <div className="t-label" style={{ marginBottom: 10 }}>
-            Dirección · anillos en cuña
+            Director · mando polar M1/M2
           </div>
           <div className="pad-wrap">
             <PolarPad
               alphaDeg={sim.alphaDeg}
+              maxTiltDeg={MAX_STEER_TILT_DEG}
               kin={snap.kin}
               size={150}
               target={{ azimuthDeg: c.steerAzimuthDeg, tiltDeg: c.steerTiltDeg }}
@@ -154,7 +156,7 @@ export function DrivePanel() {
               <div>
                 <div className="t-label">{pilotDirectionLabel(snap.pilotAzimuthDeg, snap.pilotTiltDeg)}</div>
                 <div className="t-num">
-                  {fmt(snap.pilotTiltDeg, 1)}°<small>/ {fmt(sim.alphaDeg * 2, 0)}°</small>
+                  {fmt(snap.pilotTiltDeg, 1)}°<small>/ {MAX_STEER_TILT_DEG}°</small>
                 </div>
               </div>
               <div>
@@ -187,8 +189,8 @@ export function DrivePanel() {
                 {fmt(snap.advanceRate * 100, 1)}
                 <small>cm/min</small>
               </div>
-              <SegBar value={snap.advanceRate / 0.2} />
-              <div className="sub">Erosión {fmt(snap.erodeRate * 100, 1)} · orugas {fmt(snap.trackRate * 100, 1)}</div>
+              <SegBar value={snap.advanceRate / 0.06} />
+              <div className="sub">Corte {fmt(snap.erodeRate * 100, 1)} · orugas {fmt(snap.trackRate * 100, 1)}</div>
             </div>
             <div className="gauge">
               <div className="t-label">Empuje / adherencia</div>
@@ -213,13 +215,13 @@ export function DrivePanel() {
               </div>
             </div>
             <div className="gauge">
-              <div className="t-label">Cámara frontal</div>
+              <div className="t-label">Contenedor de barro</div>
               <div className="num">
                 {fmt(snap.chamberFill * 100, 0)}
                 <small>%</small>
               </div>
               <SegBar value={snap.chamberFill} hot={0.6} crit={0.8} />
-              <div className="sub">Material retirado {fmt(snap.muckProduced, 3)} m³</div>
+              <div className="sub">Slurry retirado {fmt(snap.muckProduced, 3)} m³</div>
             </div>
             <div className="gauge">
               <div className="t-label">Motores orugas</div>
@@ -257,8 +259,8 @@ export function DrivePanel() {
               onChange={(v) => set({ bagPsi: v })}
             />
             <Slider label="Giro cabezal" value={c.rpm} min={0} max={LIMITS.rpmMax} unit="RPM" onChange={(v) => set({ rpm: v })} />
-            <Slider label="Presión agua" value={c.waterBar} min={0} max={LIMITS.waterBarMax} unit="BAR" onChange={(v) => set({ waterBar: v })} />
-            <Slider label="Palas" value={Math.round(c.conveyor * 100)} min={0} max={100} unit="%" onChange={(v) => set({ conveyor: v / 100 })} />
+            <Slider label="Lavado agua" value={c.waterBar} min={0} max={LIMITS.waterBarMax} unit="BAR" onChange={(v) => set({ waterBar: v })} />
+            <Slider label='Bomba slurry 2"' value={Math.round(c.conveyor * 100)} min={0} max={100} unit="%" onChange={(v) => set({ conveyor: v / 100 })} />
             <div className="slider">
               <span className="t-label">Velocidad de simulación</span>
               <span className="val">×{c.timeScale}</span>
@@ -281,7 +283,7 @@ export function DrivePanel() {
             </button>
           </div>
           <div style={{ fontSize: 11, color: 'var(--text-3)', marginTop: 8 }}>
-            Modelo aproximado. Bolsa: diseño ≈{LIMITS.bagPsiMax} PSI (por confirmar); tope del reglamento {LIMITS.bagPsiRule} PSI.
+            SPEC-bicho-final (Ensamble 2): bolsa lona tipo III ≤25 PSI nominal (≤{LIMITS.bagPsiMax} PSI arcilla dura; tope NABC {LIMITS.bagPsiRule} PSI).
           </div>
         </section>
       </div>

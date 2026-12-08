@@ -116,7 +116,7 @@ export function buildRear(f: MaterialFactory): RearBuild {
   }
 
   shadowed(group);
-  const a = anchor('casing', 0, rIn + 0.06, len * 0.5);
+  const a = anchor('casing', 0, LAYOUT.bodyRadius + 0.06, len * 0.5);
   group.add(a);
   return { group, anchor: a };
 }

@@ -8,7 +8,9 @@
     "build": "vite build",
     "preview": "vite preview --port=4173 --host=0.0.0.0",
     "lint": "tsc --noEmit",
-    "step:glb": "node scripts/step-to-glb.mjs"
+    "step:glb": "node scripts/step-to-glb.mjs",
+    "optimize:glb": "node scripts/optimize-bicho-glb.mjs",
+    "sync:cad": "node scripts/step-to-glb.mjs \"../creacionUDDTunnelLab/docs/Ensamble 2.step\" && node scripts/optimize-bicho-glb.mjs public/models/bicho.glb public/models/bicho.glb"
   },
   "dependencies": {
     "react": "^19.0.1",

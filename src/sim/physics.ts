@@ -5,7 +5,7 @@ import {
   normalizeDeg,
   type RisleyKinematicsResult,
 } from './risleyKinematics';
-import { WEDGE_ALPHA_DEG } from './machine';
+import { MAX_STEER_TILT_DEG, OBLIQUE_JOINT_DEG } from './machine';
 
 /**
  * Modelo físico APROXIMADO de B.I.C.H.O. Sirve para entender relaciones (cuello de botella,
@@ -15,29 +15,29 @@ import { WEDGE_ALPHA_DEG } from './machine';
  */
 
 export const LIMITS = {
-  bagPsiMax: 60, // presión de diseño de la bolsa ≈ (por confirmar). Tope reglamentario: 300 PSI
+  bagPsiMax: 50, // lona tipo III: ≤25 PSI nominal, ≤50 PSI arcilla dura; tope reglamentario 300 PSI
   bagPsiRule: 300,
-  bagPsiWarn: 45,
-  waterBarMax: 120,
-  rpmMax: 60,
-  timeScales: [1, 10, 30, 60, 120] as const,
+  bagPsiWarn: 25,
+  waterBarMax: 20, // lavado con agua a baja presión (6 inyectores al ras)
+  rpmMax: 12, // 6 rpm nominal, 0–12 rpm bidireccional
+  timeScales: [1, 10, 60, 240, 600] as const,
 };
 
 const K = {
-  trackRateMax: 0.2, // m/min con orugas al 100 %
-  erodeRateNominal: 0.16, // m/min a 30 rpm / 70 bar
-  muckCapacityMax: 0.042, // m³/min de las palas al 100 %
-  faceArea: Math.PI * 0.25 * 0.25, // m²
-  chamberVolume: 0.03, // m³ de cámara frontal
-  mu: 0.35, // roce bolsa–suelo
+  trackRateMax: 0.06, // m/min (nominal 30 mm/min = 0,03 m/min = 1,8 m/h)
+  erodeRateNominal: 0.03, // m/min a 6 rpm (δ 5 mm/vuelta) y 6 bar de lavado
+  muckCapacityMax: 0.012, // m³/min línea de slurry de 2" al 100 %
+  faceArea: Math.PI * 0.25 * 0.25, // m² (Ø500)
+  chamberVolume: 0.025, // m³ de contenedor de barro
+  mu: 0.35, // roce bolsa–suelo (E2.1: 0,25–0,49)
   contactArea: 1.4, // m² efectivos de la bolsa contra el túnel
   crr: 0.03, // resistencia a la rodadura por presión
-  bodyDrag: 1.4, // kN: peso × roce del resto del cuerpo
-  faceBase: 2.0, // kN
-  overpushK: 380, // kN por (m/min) de empuje por sobre la erosión
-  trackForceMax: 32, // kN (5 motores)
-  steerDragK: 0.6, // kN por grado de inclinación
-  lEff: 2.0, // m: base efectiva para el radio de curva
+  bodyDrag: 2.0, // kN: peso (~600 kg) × roce
+  faceBase: 3.0, // kN (R ≈ 6 kN en banco, 18 kN nominal, 32 kN rearranque)
+  overpushK: 420, // kN por (m/min) de empuje por sobre el corte
+  trackForceMax: 20, // kN (F_t de diseño ≈ 20 kN, 2 motores en reductores)
+  steerDragK: 0.8, // kN por grado de inclinación
+  lEff: 2.3, // m: tramo rígido detrás de la articulación (2,2–2,4 m en Ensamble 2)
   ringRateDrive: 14, // °/s reales de giro de los anillos al conducir
   ringRateFast: 220, // °/s en modo explicativo
   psiToKpa: 6.894757,
@@ -128,8 +128,8 @@ export function pilotDirectionLabel(pilotAz: number, tilt: number): string {
   return 'Abajo · derecha';
 }
 
-/** Largo de la máquina: la posición simulada es la cara trasera; el frente va adelante. */
-export const MACHINE_LENGTH = 2.8;
+/** Largo de la máquina según Ensamble 2.step: 3,56 m con pila de casing. */
+export const MACHINE_LENGTH = 3.56;
 
 const START_POS = new THREE.Vector3(0, -1.0, 0);
 
@@ -167,17 +167,17 @@ export const START = {
 export class Simulation {
   controls: Controls = {
     running: false,
-    throttle: 0.6,
+    throttle: 0.5,
     bagPsi: 20,
-    rpm: 30,
-    waterBar: 70,
+    rpm: 6,
+    waterBar: 6,
     conveyor: 0.8,
     steerAzimuthDeg: 0,
     steerTiltDeg: 0,
-    timeScale: 30,
+    timeScale: 60,
   };
 
-  alphaDeg = WEDGE_ALPHA_DEG;
+  alphaDeg = OBLIQUE_JOINT_DEG;
   /** Anillos: ángulos reales y objetivo (grados). */
   theta1 = 0;
   phi = 180;
@@ -247,9 +247,9 @@ export class Simulation {
     this.pathVersion++;
   }
 
-  /** Pide una dirección en el espacio del piloto; resuelve la cinemática inversa. */
+  /** Pide una dirección en el espacio del piloto; resuelve la cinemática inversa (tope 10°). */
   setPilotSteer(azimuthDeg: number, tiltDeg: number) {
-    const tilt = THREE.MathUtils.clamp(tiltDeg, 0, this.alphaDeg * 2);
+    const tilt = THREE.MathUtils.clamp(tiltDeg, 0, Math.min(this.alphaDeg * 2, MAX_STEER_TILT_DEG));
     this.controls.steerAzimuthDeg = normalizeDeg(azimuthDeg);
     this.controls.steerTiltDeg = tilt;
     const ik = computeInverseKinematics(pilotToLocalAzimuth(azimuthDeg), tilt, this.alphaDeg);
@@ -321,10 +321,10 @@ export class Simulation {
     const dtMin = dt / 60;
 
     // ---- Tasas (m/min) ----
-    const rpmF = THREE.MathUtils.clamp(c.rpm / 30, 0, 2);
-    const waterF = THREE.MathUtils.clamp(c.waterBar / 70, 0, 1.7);
+    const rpmF = THREE.MathUtils.clamp(c.rpm / 6, 0, 2);
+    const waterF = THREE.MathUtils.clamp(c.waterBar / 6, 0, 2);
     const erodeRate = run
-      ? K.erodeRateNominal * Math.pow(waterF, 0.8) * (0.35 + 0.65 * Math.min(rpmF, 1.3))
+      ? K.erodeRateNominal * rpmF * (0.65 + 0.35 * Math.min(waterF, 1.4))
       : 0;
     const trackRate = run ? K.trackRateMax * c.throttle * this.derate : 0;
 
@@ -379,15 +379,15 @@ export class Simulation {
     const riskTarget = THREE.MathUtils.clamp(heaveTarget - settleTarget * 0.9, -1, 1);
     this.surfaceRisk += (riskTarget - this.surfaceRisk) * (1 - Math.exp(-dt / 60));
 
-    // ---- Potencia (kW) ----
+    // ---- Potencia (kW): ≈7,5 kW nominal / ≈13 kW pico (tablero 20 kW) ----
     const power = {
-      cutter: run ? 1.6 * rpmF * rpmF + 0.2 : 0,
-      pump: run ? 6.6 * Math.pow(waterF, 1.5) : 0,
+      cutter: run ? 3.2 * rpmF * (0.6 + 0.4 * Math.min(rpmF, 1.5)) + 0.3 : 0,
+      pump: run ? 1.4 * Math.pow(waterF, 1.2) : 0,
       propulsion: run
-        ? 0.3 + 2.6 * c.throttle + (thrustKN * (advance / 60)) / 0.6 + (stall ? 3 : 0) + slip * 2
+        ? 0.3 + 1.4 * c.throttle + (thrustKN * (advance / 60)) / 0.6 + (stall ? 2.5 : 0) + slip * 1.5
         : 0,
-      muck: run ? 0.2 + 1.3 * c.conveyor : 0,
-      steer: this.ringsMoving ? 0.15 : 0,
+      muck: run ? 0.3 + 1.2 * c.conveyor : 0,
+      steer: this.ringsMoving ? 0.25 : 0,
       aux: 0.4,
       total: 0,
     };
@@ -490,7 +490,7 @@ export class Simulation {
     if (slip > 0.05) alarms.push({ id: 'slip', level: 'warn', text: `Patinaje de la bolsa ${(slip * 100).toFixed(0)} %` });
     if (stall) alarms.push({ id: 'stall', level: 'crit', text: 'Orugas al límite de fuerza: motores detenidos' });
     if (this.chamberFill > 0.8)
-      alarms.push({ id: 'jam', level: this.chamberFill > 0.95 ? 'crit' : 'warn', text: 'Cámara frontal llena: suba la velocidad de las palas' });
+      alarms.push({ id: 'jam', level: this.chamberFill > 0.95 ? 'crit' : 'warn', text: 'Contenedor de barro lleno: suba la bomba de slurry 2"' });
     if (this.tempTracks > 95)
       alarms.push({ id: 'temp', level: 'crit', text: `Motores de orugas a ${this.tempTracks.toFixed(0)} °C: potencia reducida` });
     if (this.surfaceRisk < -0.45)

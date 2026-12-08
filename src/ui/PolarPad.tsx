@@ -8,6 +8,7 @@ import type { RisleyKinematicsResult } from '../sim/risleyKinematics';
  */
 export function PolarPad(props: {
   alphaDeg: number;
+  maxTiltDeg?: number;
   kin: RisleyKinematicsResult;
   /** Objetivo pedido (puede diferir de la resultante mientras los anillos giran). */
   target?: { azimuthDeg: number; tiltDeg: number };
@@ -20,7 +21,7 @@ export function PolarPad(props: {
   const [drag, setDrag] = useState(false);
   const c = size / 2;
   const rMax = size / 2 - 18;
-  const maxTilt = Math.max(alphaDeg * 2, 0.1);
+  const maxTilt = Math.max(props.maxTiltDeg ?? alphaDeg * 2, 0.1);
   const k = rMax / maxTilt;
 
   // espejo en x: +X local = izquierda del piloto
@@ -105,7 +106,7 @@ export function PolarPad(props: {
         IZQ
       </text>
       <text x={c + rMax * 0.7 + 4} y={c - rMax * 0.7 - 2} {...label}>
-        {(alphaDeg * 2).toFixed(0)}°
+        {maxTilt.toFixed(0)}°
       </text>
 
       {tgt && <rect x={tgt.x - 5} y={tgt.y - 5} width={10} height={10} fill="none" stroke={WHITE} strokeDasharray="2 2" />}

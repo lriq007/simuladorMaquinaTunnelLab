@@ -1,0 +1,24 @@
+{
+  "_ayuda": "Configuración generada desde creacionUDDTunnelLab/docs/Ensamble 2.step (2026-12-08T13:35:56-03:00, commit 4a39751). Eje largo Y → +Z, cara trasera del casing plegable en z = 0, nariz del cabezal en z = 3,536 m.",
+  "scale": 1,
+  "rotationDeg": [90, 0, 0],
+  "offset": [0, 0, 1.135],
+  "_largo_m": 3.536,
+  "_fuente_step": "creacionUDDTunnelLab/docs/Ensamble 2.step",
+  "map": {
+    "Cabezal_Rotor": "cabezal",
+    "Cabezal_Carcasa": "cabezal-casing",
+    "Director_Base": "direccion-base",
+    "Director_M1": "cuna1",
+    "Director_M2": "cuna2",
+    "Director_Servicios": "muck",
+    "Reductor_Delantero": "reductor",
+    "Reductor_Trasero": "reductor-trasero",
+    "Propulsor": "propulsor",
+    "Bolsa_Toroidal": "bolsa",
+    "Casing_Enlace": "casing",
+    "Casing_Plegable": "casing",
+    "Tuberias_Slurry": "muck"
+  },
+  "keepMaterials": false
+}

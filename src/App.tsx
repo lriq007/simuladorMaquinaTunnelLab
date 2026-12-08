@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { audio } from './audio/engine';
-import { MODULES } from './sim/machine';
+import { MAX_STEER_TILT_DEG, MODULES } from './sim/machine';
 import { sim } from './sim/instance';
 import { store, useUi } from './state/store';
 import { BichoScene, type HotspotPoint } from './three/BichoScene';
@@ -125,7 +125,7 @@ export default function App() {
       if (held.has('a') || held.has('arrowleft')) x -= step;
       if (held.has('w') || held.has('arrowup')) y += step;
       if (held.has('s') || held.has('arrowdown')) y -= step;
-      const tilt = Math.min(Math.hypot(x, y), sim.alphaDeg * 2);
+      const tilt = Math.min(Math.hypot(x, y), MAX_STEER_TILT_DEG);
       const naz = ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
       sim.setPilotSteer(naz, tilt);
       store.set({ activeStageId: null });
@@ -188,7 +188,7 @@ export default function App() {
       const s = store.get();
       if (s.mode !== 'showroom' || !(s.demoAnimations || s.autoDemo)) return;
       const [az, t] = seq[i++ % seq.length];
-      sim.setPilotSteer(az, Math.min(t, sim.alphaDeg * 2));
+      sim.setPilotSteer(az, Math.min(t, MAX_STEER_TILT_DEG));
     }, 4500);
     return () => window.clearInterval(id);
   }, []);
