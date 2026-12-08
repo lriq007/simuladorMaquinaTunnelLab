@@ -48,12 +48,21 @@ function getNodeBounds(node) {
 const TAN10 = Math.tan((10 * Math.PI) / 180);
 
 function classifyChild(topName, nodeName, b) {
-  const [cx, cy] = b.center;
+  const [cx, cy, cz] = b.center;
   if (topName === 'Reductor de friccion') {
     return cy >= 0 ? 'Reductor_Delantero' : 'Reductor_Trasero';
   }
   if (topName === 'Bolsa Toroidal') return 'Bolsa_Toroidal';
-  if (topName === 'Propúlsor') return 'Propulsor';
+  if (topName === 'Propúlsor') {
+    const r = Math.hypot(cx, cz);
+    if (r < 0.05 || /Perfil hueco/i.test(nodeName)) {
+      return 'Propulsor_Estructura';
+    }
+    // Patrón de 5 estaciones en coordenadas del simulador (Rx +90°: x_sim=cx, y_sim=-cz)
+    const angSim = ((Math.atan2(-cz, cx) * 180) / Math.PI + 360) % 360;
+    const station = Math.round(((angSim + 4) % 360) / 72) % 5;
+    return cy >= 0 ? `Oruga_F${station}` : `Oruga_R${station}`;
+  }
   if (topName.startsWith('Anillo de enlace casing')) return 'Casing_Enlace';
   if (topName === 'PLEGABLE') return 'Casing_Plegable';
   if (topName.startsWith('Tuberias pasantes')) return 'Tuberias_Slurry';

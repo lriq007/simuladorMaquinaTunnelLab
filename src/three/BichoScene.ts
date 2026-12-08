@@ -348,6 +348,10 @@ export class BichoScene {
 
     // Transiciones de explosión / corte
     this.explode = THREE.MathUtils.damp(this.explode, this.mode === 'drive' ? 0 : ui.explode, 6, dt);
+    if (this.mode !== 'drive') {
+      // Elevar levemente la máquina al explosionar para que la oruga inferior libre la plataforma
+      this.model.root.position.y = this.showroom.axisY - 0.06 + 0.16 * this.explode;
+    }
     this.cutaway = THREE.MathUtils.damp(this.cutaway, ui.cutaway ? 1 : 0, 5, dt);
 
     // Fantasmas por modo/selección

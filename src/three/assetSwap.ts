@@ -137,6 +137,7 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
   model.reductorTrasero.group.position.set(0, 0, LAYOUT.reductorTrasero.z0);
   model.muck.group.position.set(0, 0, 0);
   model.propulsor.group.position.set(0, 0, LAYOUT.propulsor.z0);
+  model.bagHolder.position.set(0, 0, 0);
   model.reductor.group.position.set(0, 0, LAYOUT.reductor.z0);
   model.steering.group.position.set(0, 0, LAYOUT.steeringBase.z0);
   model.cutter.drive.position.set(0, 0, 0);
@@ -156,7 +157,7 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
     'reductor-trasero': model.reductorTrasero.group,
     propulsor: model.propulsor.group,
     orugas: model.propulsor.group,
-    bolsa: model.propulsor.group,
+    bolsa: model.bagHolder,
     casing: model.rear.group,
     muck: model.muck.group,
     fijo: model.rear.group,
@@ -178,9 +179,28 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
     return false;
   }
 
+  // Ángulos exactos de las 5 estaciones de orugas en Ensamble 2.step (patrón de 5)
+  const STATION_DEG = [356, 68, 140, 212, 283];
   const replaced = new Set<Target>();
   for (const [node, t] of assignments) {
-    targets[t].attach(node);
+    const orugaMatch = t === 'orugas' ? /^Oruga_([FR])([0-4])$/.exec(node.name) : null;
+    if (orugaMatch) {
+      const cassette = new THREE.Group();
+      cassette.name = `cassette:${node.name}`;
+      cassette.userData.real = true;
+      model.propulsor.group.add(cassette);
+      cassette.updateMatrixWorld(true);
+      cassette.attach(node);
+      const axialSign = orugaMatch[1] === 'F' ? 1 : -1;
+      const stationIdx = Number(orugaMatch[2]);
+      model.trackCassettes.push({
+        node: cassette,
+        angleRad: THREE.MathUtils.degToRad(STATION_DEG[stationIdx]),
+        axialSign,
+      });
+    } else {
+      targets[t].attach(node);
+    }
     replaced.add(t);
     if (!cfg.keepMaterials) {
       const mat = model.factory.make(MAT_FOR[t], { shell: t === 'bolsa' || t === 'casing' });
@@ -215,7 +235,7 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
   if (replaced.has('reductor')) hideIn(model.reductor.group);
   if (replaced.has('reductor-trasero')) hideIn(model.reductorTrasero.group);
   if (replaced.has('propulsor')) {
-    hideIn(model.propulsor.group, [model.propulsor.bag]);
+    hideIn(model.propulsor.group, [model.propulsor.bag, model.bagHolder]);
     model.propulsor.tracks.visible = false;
   }
   if (replaced.has('orugas')) model.propulsor.tracks.visible = false;

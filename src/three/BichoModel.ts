@@ -35,6 +35,10 @@ export class BichoModel {
   reductor: ReductorBuild;
   reductorTrasero: ReductorBuild;
   propulsor: PropulsorBuild;
+  /** Contenedor de la bolsa real (se eleva en vista explosionada). */
+  bagHolder = new THREE.Group();
+  /** Casetes de las 10 orugas reales (expanden radialmente según patrón de 5 en vista explosionada). */
+  trackCassettes: { node: THREE.Group; angleRad: number; axialSign: number }[] = [];
   rear: ReturnType<typeof buildRear>;
   muck: MuckBuild;
 
@@ -60,6 +64,8 @@ export class BichoModel {
     this.reductorTrasero.group.name = 'reductorTrasero';
     this.reductorTrasero.group.position.z = LAYOUT.reductorTrasero.z0;
     this.propulsor = buildPropulsor(f);
+    this.bagHolder.name = 'bagHolder';
+    this.propulsor.group.add(this.bagHolder);
     this.reductor = buildReductor(f);
     this.steering = buildSteering(f);
     this.cutter = buildCutter(f);
@@ -107,17 +113,26 @@ export class BichoModel {
 
   update(sim: Simulation, fr: ModelFrame) {
     const e = fr.explode;
-    // Separación axial de los módulos
-    this.rear.group.position.z = LAYOUT.rear.z0 - 0.5 * e;
-    this.reductorTrasero.group.position.z = LAYOUT.reductorTrasero.z0 - 0.24 * e;
-    this.muck.group.position.set(0, -0.32 * e, -0.2 * e);
+    // Separación axial limpia a lo largo de la espina central (+Z)
+    this.rear.group.position.z = LAYOUT.rear.z0 - 0.65 * e;
+    this.reductorTrasero.group.position.z = LAYOUT.reductorTrasero.z0 - 0.35 * e;
     this.propulsor.group.position.z = LAYOUT.propulsor.z0;
-    this.reductor.group.position.z = LAYOUT.reductor.z0 + 0.24 * e;
-    this.steering.group.position.z = LAYOUT.steeringBase.z0 + 0.48 * e;
-    this.cutter.drive.position.z = 0.08 * e;
-    this.cutter.head.position.z = LAYOUT.cutterDriveLength + 0.36 * e;
+    this.reductor.group.position.z = LAYOUT.reductor.z0 + 0.35 * e;
+    this.steering.group.position.z = LAYOUT.steeringBase.z0 + 0.62 * e;
+    this.cutter.drive.position.z = 0.2 * e;
+    this.cutter.head.position.z = LAYOUT.cutterDriveLength + 0.38 * e;
 
-    this.steering.apply(sim.theta1, sim.phi, sim.alphaDeg, 0.14 * e);
+    // Expansión radial (patrón de 5 estaciones) + axial (2×5) de las 10 orugas reales
+    for (const tc of this.trackCassettes) {
+      const r = 0.16 * e;
+      tc.node.position.set(Math.cos(tc.angleRad) * r, Math.sin(tc.angleRad) * r, tc.axialSign * 0.08 * e);
+    }
+    // Tuberías centrales (slurry 2" + agua Ø25) suben limpias sobre el esqueleto y orugas
+    this.muck.group.position.set(0, 0.49 * e, 0);
+    // Bolsa toroidal sube por encima de las tuberías dejando ver el propulsor y orugas
+    this.bagHolder.position.set(0, 0.88 * e, 0);
+
+    this.steering.apply(sim.theta1, sim.phi, sim.alphaDeg, 0.18 * e);
 
     // Animaciones
     this.cutter.spinner.rotation.z = sim.cutterAngle;
