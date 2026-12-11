@@ -132,13 +132,13 @@ export function buildSteering(f: MaterialFactory): SteeringBuild {
     const t1 = THREE.MathUtils.degToRad(theta1Deg);
     const ph = THREE.MathUtils.degToRad(phiDeg);
     const al = THREE.MathUtils.degToRad(alphaDeg);
-    wedge1Pivot.position.z = baseLen + gap * 0.4;
+    wedge1Pivot.position.z = baseLen + gap * 0.85;
     wedge1Pivot.rotation.set(0, 0, t1);
     wedge1FrontMount.position.set(0, 0, W1 + gap);
-    wedge1FrontMount.rotation.set(0, al, 0);
+    wedge1FrontMount.rotation.set(0, -al, 0);
     wedge2Pivot.rotation.set(0, 0, ph);
-    wedge2FrontMount.position.set(0, 0, W2 + gap);
-    wedge2FrontMount.rotation.set(0, al, 0);
+    wedge2FrontMount.position.set(0, 0, W2 + gap * 0.9);
+    wedge2FrontMount.rotation.set(0, -al, 0);
     // El cabezal va apernado a la brida delantera (sin 3.er rodamiento ni cardán, SPEC-bicho-final).
     // A φ=180°, Rz(-π) deja el frame del cabezal alineado con +X/+Y/+Z en pose neutra.
     frontRoll.rotation.set(0, 0, -Math.PI);

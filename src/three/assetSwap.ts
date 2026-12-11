@@ -6,24 +6,27 @@ import type { BichoModel } from './BichoModel';
 import type { MatKind } from './materials';
 
 /**
- * Reemplazo opcional por la geometría real (Fusion → STEP → GLB con scripts/step-to-glb.mjs).
+ * Reemplazo por la geometría real del archivo .step (Fusion 360 → STEP → GLB).
  *
- * public/models/bicho.glb          geometría (nombres de componentes conservados)
+ * public/models/bicho.glb          geometría optimizada en metros con materiales reales del STEP
  * public/models/bicho.config.json  transformación y mapeo de componentes → piezas animadas
- *
- * Destinos posibles en "map":
- *   cabezal | cabezal-casing | direccion-base | cuna1 | cuna2 | reductor | propulsor |
- *   orugas | bolsa | casing | muck | fijo
  */
 type Target =
   | 'cabezal'
+  | 'cabezal-interior'
   | 'cabezal-casing'
   | 'direccion-base'
+  | 'direccion-base-casing'
   | 'cuna1'
+  | 'cuna1-casing'
   | 'cuna2'
+  | 'cuna2-casing'
   | 'reductor'
+  | 'reductor-casing'
   | 'reductor-trasero'
+  | 'reductor-trasero-casing'
   | 'propulsor'
+  | 'propulsor-casing'
   | 'orugas'
   | 'bolsa'
   | 'casing'
@@ -31,7 +34,7 @@ type Target =
   | 'fijo';
 
 interface SwapConfig {
-  /** Escala de unidades (mm → m = 0.001). */
+  /** Escala de unidades (mm → m = 0.001; step-to-glb ya exporta en metros = 1). */
   scale?: number;
   /** Rotación en grados (XYZ) para que el eje de la máquina quede en +Z y el cabezal adelante. */
   rotationDeg?: [number, number, number];
@@ -39,7 +42,7 @@ interface SwapConfig {
   offset?: [number, number, number];
   /** Nombre de nodo (o expresión regular entre /…/) → destino. */
   map?: Record<string, Target>;
-  /** Conservar materiales del archivo en vez de los de marca. */
+  /** Conservar materiales reales del archivo .step en vez de sobrescribir con colores planos. */
   keepMaterials?: boolean;
 }
 
@@ -53,19 +56,26 @@ const GUESS: [RegExp, Target][] = [
   [/oruga|track|eslab/i, 'orugas'],
   [/bolsa|toro|bag/i, 'bolsa'],
   [/propul/i, 'propulsor'],
-  [/pala|polea|muck/i, 'muck'],
+  [/pala|polea|muck|tuber/i, 'muck'],
   [/casing|soporte|trasero/i, 'casing'],
 ];
 
 const MAT_FOR: Record<Target, MatKind> = {
   cabezal: 'blackAnodized',
+  'cabezal-interior': 'aluminum',
   'cabezal-casing': 'paintNavy',
   'direccion-base': 'paintNavy',
+  'direccion-base-casing': 'paintNavy',
   cuna1: 'paintOrange',
+  'cuna1-casing': 'paintOrange',
   cuna2: 'paintOrangeLight',
+  'cuna2-casing': 'paintOrangeLight',
   reductor: 'gunmetal',
+  'reductor-casing': 'gunmetal',
   'reductor-trasero': 'gunmetal',
+  'reductor-trasero-casing': 'gunmetal',
   propulsor: 'steelCan',
+  'propulsor-casing': 'steelCan',
   orugas: 'rubber',
   bolsa: 'bag',
   casing: 'paintNavy',
@@ -75,18 +85,37 @@ const MAT_FOR: Record<Target, MatKind> = {
 
 const MODULE_OF: Record<Target, ModuleId> = {
   cabezal: 'cabezal',
+  'cabezal-interior': 'cabezal',
   'cabezal-casing': 'cabezal',
   'direccion-base': 'direccion',
+  'direccion-base-casing': 'direccion',
   cuna1: 'direccion',
+  'cuna1-casing': 'direccion',
   cuna2: 'direccion',
+  'cuna2-casing': 'direccion',
   reductor: 'reductor',
+  'reductor-casing': 'reductor',
   'reductor-trasero': 'reductor',
+  'reductor-trasero-casing': 'reductor',
   propulsor: 'propulsion',
+  'propulsor-casing': 'propulsion',
   orugas: 'propulsion',
   bolsa: 'propulsion',
   casing: 'casing',
   muck: 'muck',
   fijo: 'casing',
+};
+
+/** Ventanas de desvanecimiento progresivo [inicio, fin] al expandir la vista explosionada. */
+const FADE_SHELL_CFG: Partial<Record<Target, { start: number; end: number; renderOrder: number }>> = {
+  bolsa: { start: 0.02, end: 0.42, renderOrder: 6 },
+  'cabezal-casing': { start: 0.06, end: 0.58, renderOrder: 4 },
+  'direccion-base-casing': { start: 0.06, end: 0.58, renderOrder: 4 },
+  'cuna1-casing': { start: 0.06, end: 0.58, renderOrder: 4 },
+  'cuna2-casing': { start: 0.06, end: 0.58, renderOrder: 4 },
+  'reductor-casing': { start: 0.06, end: 0.58, renderOrder: 4 },
+  'reductor-trasero-casing': { start: 0.06, end: 0.58, renderOrder: 4 },
+  'propulsor-casing': { start: 0.14, end: 0.68, renderOrder: 3 },
 };
 
 function matchTarget(name: string, map: Record<string, Target> | undefined): Target | null {
@@ -118,9 +147,13 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
     /* configuración por defecto */
   }
 
+  await MeshoptDecoder.ready;
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
-  const gltf = await loader.loadAsync(`${base}bicho.glb`).catch(() => null);
+  const gltf = await loader.loadAsync(`${base}bicho.glb`).catch((err) => {
+    console.error('[BICHO] Error cargando bicho.glb:', err);
+    return null;
+  });
   if (!gltf) return false;
 
   const holder = new THREE.Group();
@@ -149,13 +182,20 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
 
   const targets: Record<Target, THREE.Object3D> = {
     cabezal: model.cutter.spinner,
+    'cabezal-interior': model.cutter.drive,
     'cabezal-casing': model.cutter.drive,
     'direccion-base': st.group,
+    'direccion-base-casing': st.group,
     cuna1: st.wedge1Pivot,
+    'cuna1-casing': st.wedge1Pivot,
     cuna2: st.wedge2Pivot,
+    'cuna2-casing': st.wedge2Pivot,
     reductor: model.reductor.group,
+    'reductor-casing': model.reductor.group,
     'reductor-trasero': model.reductorTrasero.group,
+    'reductor-trasero-casing': model.reductorTrasero.group,
     propulsor: model.propulsor.group,
+    'propulsor-casing': model.propulsor.group,
     orugas: model.propulsor.group,
     bolsa: model.bagHolder,
     casing: model.rear.group,
@@ -179,11 +219,15 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
     return false;
   }
 
-  // Ángulos exactos de las 5 estaciones de orugas en Ensamble 2.step (patrón de 5)
-  const STATION_DEG = [356, 68, 140, 212, 283];
+  // Ángulos exactos de las 5 estaciones de orugas en Ensamble 2 Copy.step (upright: 90° arriba)
+  const STATION_DEG = [90, 162, 234, 306, 18];
+  const cutPlanes = model.factory.getCutPlanes();
   const replaced = new Set<Target>();
+
   for (const [node, t] of assignments) {
     const orugaMatch = t === 'orugas' ? /^Oruga_([FR])([0-4])$/.exec(node.name) : null;
+    const casingModMatch = t === 'casing' ? /^Casing_Mod([1-5])$/.exec(node.name) : null;
+
     if (orugaMatch) {
       const cassette = new THREE.Group();
       cassette.name = `cassette:${node.name}`;
@@ -198,12 +242,70 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
         angleRad: THREE.MathUtils.degToRad(STATION_DEG[stationIdx]),
         axialSign,
       });
+    } else if (casingModMatch) {
+      const modHolder = new THREE.Group();
+      modHolder.name = `casingMod:${node.name}`;
+      modHolder.userData.real = true;
+      model.rear.group.add(modHolder);
+      modHolder.updateMatrixWorld(true);
+      modHolder.attach(node);
+      model.rearCasingModules.push({
+        node: modHolder,
+        index: Number(casingModMatch[1]) - 1, // 0 = Mod1 (adelante) .. 4 = Mod5 (atrás)
+      });
     } else {
       targets[t].attach(node);
     }
+
     replaced.add(t);
-    if (!cfg.keepMaterials) {
-      const mat = model.factory.make(MAT_FOR[t], { shell: t === 'bolsa' || t === 'casing' });
+
+    const fadeCfg = FADE_SHELL_CFG[t];
+    const isCuttableShell = Boolean(fadeCfg) || t === 'casing';
+
+    if (cfg.keepMaterials) {
+      // Clonar materiales por grupo para aislar fantasma/desvanecimiento entre módulos y carcasas
+      const clonedBySrc = new Map<THREE.Material, THREE.Material>();
+      const cloneMat = (src: THREE.Material): THREE.Material => {
+        if (clonedBySrc.has(src)) return clonedBySrc.get(src)!;
+        const m = src.clone();
+        const std = m as THREE.MeshStandardMaterial;
+        if ('envMapIntensity' in std) std.envMapIntensity = 1.15;
+        if (isCuttableShell) {
+          m.clippingPlanes = cutPlanes;
+          m.clipShadows = true;
+          m.side = THREE.DoubleSide;
+        }
+        // Cajas translúcidas del STEP (p. ej. caja nodo Arduino + BNO086)
+        const baseTransparent = m.transparent || m.opacity < 0.99;
+        if (baseTransparent) {
+          m.transparent = true;
+          m.depthWrite = false;
+        }
+        m.userData.baseOpacity = m.opacity;
+        m.userData.baseTransparent = baseTransparent;
+        m.userData.ghostAmount = 0;
+        m.userData.casingAlpha = 1;
+        clonedBySrc.set(src, m);
+        model.trackOwnedMaterial(m);
+        return m;
+      };
+
+      node.traverse((c) => {
+        const mesh = c as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        mesh.material = Array.isArray(mesh.material)
+          ? mesh.material.map(cloneMat)
+          : cloneMat(mesh.material);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        const firstMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+        if (firstMat?.userData.baseTransparent) {
+          mesh.castShadow = false;
+          mesh.renderOrder = 2;
+        }
+      });
+    } else {
+      const mat = model.factory.make(MAT_FOR[t], { shell: isCuttableShell });
       node.traverse((c) => {
         const m = c as THREE.Mesh;
         if (m.isMesh) {
@@ -213,6 +315,16 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
         }
       });
     }
+
+    if (fadeCfg) {
+      model.fadingCasings.push({
+        node,
+        start: fadeCfg.start,
+        end: fadeCfg.end,
+        renderOrder: fadeCfg.renderOrder,
+      });
+    }
+
     model.groups[MODULE_OF[t]].push(node);
   }
   holder.removeFromParent();
@@ -228,13 +340,19 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
   };
   for (const [node] of assignments) node.traverse((c) => (c.userData.real = true));
   if (replaced.has('cabezal')) hideIn(model.cutter.spinner);
-  if (replaced.has('cabezal-casing')) hideIn(model.cutter.drive);
-  if (replaced.has('cuna1')) hideIn(st.wedge1Pivot, [st.wedge1FrontMount]);
-  if (replaced.has('cuna2')) hideIn(st.wedge2Pivot, [st.wedge2FrontMount]);
-  if (replaced.has('direccion-base')) hideIn(st.group, [st.wedge1Pivot]);
-  if (replaced.has('reductor')) hideIn(model.reductor.group);
-  if (replaced.has('reductor-trasero')) hideIn(model.reductorTrasero.group);
-  if (replaced.has('propulsor')) {
+  if (replaced.has('cabezal-interior') || replaced.has('cabezal-casing')) hideIn(model.cutter.drive);
+  if (replaced.has('cuna1') || replaced.has('cuna1-casing')) {
+    hideIn(st.wedge1Pivot, [st.wedge1FrontMount]);
+    hideIn(st.wedge1FrontMount, [st.wedge2Pivot]);
+  }
+  if (replaced.has('cuna2') || replaced.has('cuna2-casing')) {
+    hideIn(st.wedge2Pivot, [st.wedge2FrontMount]);
+    hideIn(st.wedge2FrontMount, [st.frontRoll]);
+  }
+  if (replaced.has('direccion-base') || replaced.has('direccion-base-casing')) hideIn(st.group, [st.wedge1Pivot]);
+  if (replaced.has('reductor') || replaced.has('reductor-casing')) hideIn(model.reductor.group);
+  if (replaced.has('reductor-trasero') || replaced.has('reductor-trasero-casing')) hideIn(model.reductorTrasero.group);
+  if (replaced.has('propulsor') || replaced.has('propulsor-casing')) {
     hideIn(model.propulsor.group, [model.propulsor.bag, model.bagHolder]);
     model.propulsor.tracks.visible = false;
   }

@@ -67,16 +67,16 @@ export function computeForwardKinematics(
   const sinA = Math.sin(alpha);
   const cosA = Math.cos(alpha);
 
-  // n1 = Rz(theta1) * Ry(alpha) * (0,0,1)
+  // n1 = Rz(theta1) * Ry(-alpha) * (0,0,1) — coincide con la junta oblicua del STEP en pose neutra vertical
   const n1 = new THREE.Vector3(
-    sinA * Math.cos(theta1),
-    sinA * Math.sin(theta1),
+    -sinA * Math.cos(theta1),
+    -sinA * Math.sin(theta1),
     cosA
   ).normalize();
 
-  // Before Rz(theta1), heading in Wedge 1 rotated frame:
-  const localX = sinA * cosA * (Math.cos(phi) + 1);
-  const localY = sinA * Math.sin(phi);
+  // Before Rz(theta1), heading in Wedge 1 rotated frame: Ry(-alpha) * Rz(phi) * Ry(-alpha) * (0,0,1)
+  const localX = -sinA * cosA * (Math.cos(phi) + 1);
+  const localY = -sinA * Math.sin(phi);
   const localZ = cosA * cosA - sinA * sinA * Math.cos(phi);
 
   const cosT1 = Math.cos(theta1);
@@ -102,8 +102,8 @@ export function computeForwardKinematics(
   const theta2Deg = normalizeDeg(theta1Deg + phiDeg);
 
   const v1 = {
-    x: alphaDeg * Math.cos(theta1),
-    y: alphaDeg * Math.sin(theta1),
+    x: -alphaDeg * Math.cos(theta1),
+    y: -alphaDeg * Math.sin(theta1),
   };
 
   const azRad = THREE.MathUtils.degToRad(azimuthDeg);
@@ -150,6 +150,9 @@ export function computeInverseKinematics(
 ): { theta1Deg: number; phiDeg: number } {
   const maxTilt = 2 * alphaDeg;
   const clampedTilt = THREE.MathUtils.clamp(targetTiltDeg, 0, maxTilt);
+  if (clampedTilt < 1e-4) {
+    return { theta1Deg: 0, phiDeg: 180 };
+  }
 
   const alpha = THREE.MathUtils.degToRad(alphaDeg);
   const delta = THREE.MathUtils.degToRad(clampedTilt);
@@ -168,8 +171,8 @@ export function computeInverseKinematics(
   }
 
   const betaRad = Math.atan2(
-    sinA * Math.sin(phiRad),
-    sinA * cosA * (1 + Math.cos(phiRad))
+    -sinA * Math.sin(phiRad),
+    -sinA * cosA * (1 + Math.cos(phiRad))
   );
 
   const phiDeg = normalizeDeg(THREE.MathUtils.radToDeg(phiRad));

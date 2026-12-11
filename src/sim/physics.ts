@@ -128,8 +128,8 @@ export function pilotDirectionLabel(pilotAz: number, tilt: number): string {
   return 'Abajo · derecha';
 }
 
-/** Largo de la máquina según Ensamble 2.step: 3,56 m con pila de casing. */
-export const MACHINE_LENGTH = 3.56;
+/** Largo de la máquina según Ensamble 2 Copy.step: 3,536 m con pila de casing. */
+export const MACHINE_LENGTH = 3.536;
 
 const START_POS = new THREE.Vector3(0, -1.0, 0);
 

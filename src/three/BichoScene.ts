@@ -104,8 +104,8 @@ export class BichoScene {
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.07;
-    this.controls.minDistance = 0.8;
-    this.controls.maxDistance = 9;
+    this.controls.minDistance = 0.7;
+    this.controls.maxDistance = 13;
     this.controls.maxPolarAngle = Math.PI * 0.49;
     this.controls.target.set(0, 0.38, 0);
     this.controls.addEventListener('start', () => {
@@ -349,8 +349,9 @@ export class BichoScene {
     // Transiciones de explosión / corte
     this.explode = THREE.MathUtils.damp(this.explode, this.mode === 'drive' ? 0 : ui.explode, 6, dt);
     if (this.mode !== 'drive') {
-      // Elevar levemente la máquina al explosionar para que la oruga inferior libre la plataforma
-      this.model.root.position.y = this.showroom.axisY - 0.06 + 0.16 * this.explode;
+      // Elevar y centrar suavemente la máquina sobre la plataforma al explosionar
+      this.model.root.position.y = this.showroom.axisY - 0.06 + 0.18 * this.explode;
+      this.model.root.position.z = -BichoModel.CENTER_Z - 0.35 * this.explode;
     }
     this.cutaway = THREE.MathUtils.damp(this.cutaway, ui.cutaway ? 1 : 0, 5, dt);
 

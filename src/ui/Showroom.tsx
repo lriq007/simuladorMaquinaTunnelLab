@@ -140,7 +140,7 @@ export function ShowroomPanel() {
           onChange={(v) => store.set({ explode: v / 100, autoDemo: false })}
         />
         <span className="sep" />
-        <Toggle label="Corte" on={cutaway} onChange={(v) => store.set({ cutaway: v, autoDemo: false })} title="Abre el casing y la bolsa (C)" />
+        <Toggle label="Corte" on={cutaway} onChange={(v) => store.set({ cutaway: v, autoDemo: false })} title="Corta carcasas exteriores y bolsa (C)" />
         <Toggle label="En marcha" on={demo} onChange={(v) => store.set({ demoAnimations: v })} title="Cabezal, orugas y dirección en movimiento" />
         <Toggle label="Recorrido" on={autoDemo} onChange={(v) => store.set({ autoDemo: v, selected: v ? store.get().selected : null })} title="Recorrido automático para el stand" />
       </div>

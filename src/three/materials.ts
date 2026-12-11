@@ -317,28 +317,61 @@ export class MaterialFactory {
     return m;
   }
 
+  getCutPlanes(): THREE.Plane[] {
+    return this.cutPlanes;
+  }
+
   dispose() {
     this.created.forEach((m) => m.dispose());
   }
 }
 
-/** Atenúa (o restaura) todos los materiales de un grupo. */
+/** Aplica en conjunto la atenuación de módulo ("fantasma") y el desvanecimiento del casing. */
+function applyMaterialVisibility(m: THREE.Material) {
+  const base = (m.userData.baseOpacity as number) ?? 1;
+  const baseT = (m.userData.baseTransparent as boolean) ?? false;
+  const ghost = (m.userData.ghostAmount as number) ?? 0;
+  const fade = (m.userData.casingAlpha as number) ?? 1;
+  const target = base * (1 - ghost * 0.86) * fade;
+  const wantT = baseT || ghost > 0.01 || fade < 0.995;
+  if (m.transparent !== wantT) {
+    m.transparent = wantT;
+    m.needsUpdate = true;
+  }
+  m.opacity = target;
+  if (!baseT) {
+    m.depthWrite = ghost < 0.5 && fade > 0.85;
+  }
+}
+
+/** Atenúa (o restaura) todos los materiales de un grupo (selección de módulo). */
 export function setGhost(group: THREE.Object3D, amount: number) {
   group.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
     const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     for (const m of mats) {
-      const base = (m.userData.baseOpacity as number) ?? 1;
-      const baseT = (m.userData.baseTransparent as boolean) ?? false;
-      const target = base * (1 - amount * 0.86);
-      const wantT = baseT || amount > 0.01;
-      if (m.transparent !== wantT) {
-        m.transparent = wantT;
-        m.needsUpdate = true;
-      }
-      m.opacity = target;
-      if (!baseT) m.depthWrite = amount < 0.5;
+      m.userData.ghostAmount = amount;
+      applyMaterialVisibility(m);
+    }
+  });
+}
+
+/** Desvanece progresivamente una carcasa exterior / bolsa (alpha 1 = opaca, 0 = oculta). */
+export function setCasingFade(group: THREE.Object3D, alpha: number, transparentRenderOrder = 4) {
+  const clamped = Math.max(0, Math.min(1, alpha));
+  group.visible = clamped > 0.008;
+  if (!group.visible) return;
+  const fading = clamped < 0.995;
+  group.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    mesh.castShadow = clamped > 0.82;
+    mesh.renderOrder = fading ? transparentRenderOrder : 0;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const m of mats) {
+      m.userData.casingAlpha = clamped;
+      applyMaterialVisibility(m);
     }
   });
 }

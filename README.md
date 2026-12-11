@@ -39,21 +39,19 @@ Está en `src/sim/physics.ts`. Sirve para mostrar relaciones entre variables, no
 
 Todas las constantes están agrupadas en `K` y `LIMITS`, para ajustarlas cuando haya datos reales.
 
-## Geometría real y sincronización con `creacionUDDTunnelLab`
+## Geometría real desde STEP (`Ensamble 2 Copy.step`)
 
-Este simulador está conectado directamente con el diseño final de [`creacionUDDTunnelLab`](https://github.com/lriq007/creacionUDDTunnelLab) (`SPEC-bicho-final`, `modulos.md`, `tabla-parametros-v2.md` y el CAD más reciente `docs/Ensamble 2.step` del 8-dic-2026 13:35, commit `4a39751`).
-
-La geometría real del ensamble ya viene convertida y optimizada (13 grupos animados / draw calls) en:
+Este simulador carga la geometría real y los 35 materiales originales de Fusion 360 extraídos directamente desde `Ensamble 2 Copy.step` (11-dic-2026), empaquetados y comprimidos con Meshopt en 32 grupos semánticos:
 - `public/models/bicho.glb`
 - `public/models/bicho.config.json`
 
-Si se actualiza `docs/Ensamble 2.step` en `creacionUDDTunnelLab` (ubicado como repo hermano `../creacionUDDTunnelLab`), basta ejecutar:
+Al expandir la **Vista explosionada**, la bolsa toroidal y las carcasas exteriores de lata 0,8 mm de cada módulo (`Cabezal`, `Director A/B/C`, `Reductor de fricción`, `Propulsor` y `Caja motores trasera`) se desvanecen progresivamente para revelar con detalle el interior de la máquina (servomotores SEW, reductores, coronas y piñones, 57 rodillos UHMW, nodo Arduino + IMU BNO086, 10 casetes de orugas desmontables, tubo central Ø172 con rueda Z100 de latón y los 5 módulos apilables del casing trasero con sus pasadores).
+
+Para regenerar el modelo desde un `.step` actualizado:
 
 ```bash
 npm run sync:cad
 ```
-
-Esto vuelve a teselar el STEP, agrupa los 13 subensambles animados (`Cabezal_Rotor`, `Cabezal_Carcasa`, `Director_Base`, `Director_M1`, `Director_M2`, `Director_Servicios`, `Reductor_Delantero`, `Reductor_Trasero`, `Propulsor`, `Bolsa_Toroidal`, `Casing_Enlace`, `Casing_Plegable`, `Tuberias_Slurry`) y regenera `public/models/bicho.glb`.
 
 ## Despliegue en Vercel
 
