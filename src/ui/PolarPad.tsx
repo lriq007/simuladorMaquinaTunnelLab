@@ -59,8 +59,8 @@ export function PolarPad(props: {
     setDrag(false);
   };
 
-  const M1_BLUE = '#3b82f6';
-  const M2_TEAL = '#14b8a6';
+  const M1_BLUE = '#2563eb';
+  const M2_ORANGE = '#ef8b01';
   const WHITE = '#FFFFFF';
   const GRID = 'rgba(179,182,191,0.25)';
   const label = { fill: '#7d8190', fontSize: 9, fontFamily: 'Blinker, sans-serif', letterSpacing: '0.12em' };
@@ -82,7 +82,7 @@ export function PolarPad(props: {
       <defs>
         {[
           ['a1', M1_BLUE],
-          ['a2', M2_TEAL],
+          ['a2', M2_ORANGE],
           ['ar', WHITE],
         ].map(([id, col]) => (
           <marker key={id} id={`pp-${id}`} viewBox="0 0 8 8" refX="6" refY="4" markerWidth="5" markerHeight="5" orient="auto">
@@ -101,10 +101,10 @@ export function PolarPad(props: {
       <text x={c} y={size - 3} textAnchor="middle" {...label}>
         ABAJO
       </text>
-      <text x={size - 2} y={c - 7} textAnchor="end" {...label}>
+      <text x={size - 6} y={c - 7} textAnchor="end" {...label}>
         DER
       </text>
-      <text x={2} y={c - 7} textAnchor="start" {...label}>
+      <text x={6} y={c - 7} textAnchor="start" {...label}>
         IZQ
       </text>
       <text x={c + rMax * 0.72 + 2} y={c - rMax * 0.72 - 2} {...label}>
@@ -114,7 +114,7 @@ export function PolarPad(props: {
       {tgt && <rect x={tgt.x - 5} y={tgt.y - 5} width={10} height={10} fill="none" stroke={WHITE} strokeDasharray="2 2" />}
 
       <line x1={c} y1={c} x2={p1.x} y2={p1.y} stroke={M1_BLUE} strokeWidth={2.2} markerEnd="url(#pp-a1)" />
-      <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke={M2_TEAL} strokeWidth={2.2} markerEnd="url(#pp-a2)" />
+      <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke={M2_ORANGE} strokeWidth={2.2} markerEnd="url(#pp-a2)" />
       {kin.tiltDeg > 0.2 && <line x1={c} y1={c} x2={p2.x} y2={p2.y} stroke={WHITE} strokeWidth={2.6} markerEnd="url(#pp-ar)" />}
       <rect x={c - 2.5} y={c - 2.5} width={5} height={5} fill="#B3B6BF" />
       <rect x={p2.x - 4.5} y={p2.y - 4.5} width={9} height={9} fill={WHITE} />

@@ -240,18 +240,21 @@ export function parseStepMetadata(stepText) {
 }
 
 /**
- * Resuelve el material PBR glTF 100 % fiel a los 35 colores AP214 reales de "Ensamble 2 Copy.step":
- * - Conserva EXACTAMENTE el RGB original declarado en el archivo .step para cada cuerpo
- *   (sin sobrescrituras arbitrarias ni oscurecimiento artificial).
- * - Solo corrige el caso conocido de Fusion 360 donde "Acero galvanizado (aro)" exporta RGB (0,0,0)
- *   para su textura procedural, asignándole un tono neutro de acero galvanizado metálico.
- * - Calibra metalness y roughness según la clase física del material (acero, aluminio, latón,
- *   cobre, pintura esmaltada, lona PVC, caucho, plástico mate, translúcido, calcomanías, PCB).
+ * Resuelve el material PBR glTF para cada cuerpo de "Ensamble 2 Copy.step"
+ * con la paleta oficial de marca B.I.C.H.O. / Tunnel LAB:
+ * - Color principal: Azul marino / azul cobalto industrial (#0d237a / #163cb5)
+ * - Color secundario: Naranjo B.I.C.H.O. (#ef8b01 / #d97200)
+ * - Detalles: Negro mate/grafito (#181b22 / #262c36) y gris acero/aluminio satinado (#7e8694 / #9ca4b2)
+ * Conserva la geometría y diferenciación mecánica de las 2.207 piezas reales del .step,
+ * evitando cualquier aspecto blanco o quemado.
  */
 export function pbrPropsForStepPart(meta) {
   const matName = meta?.mat?.name || 'Default';
-  const srgb = meta?.mat?.rgb;
   const solid = meta?.solid || '';
+  const prod = meta?.prod || '';
+  const pathStr = Array.isArray(meta?.stepPath) ? meta.stepPath.join(' / ') : '';
+  const top = meta?.stepPath?.[0] || '';
+  const sub = meta?.stepPath?.[1] || '';
 
   const make = (name, [r, g, b], metallic, roughness, alpha = 1.0, doubleSided = false) => ({
     name,
@@ -262,59 +265,211 @@ export function pbrPropsForStepPart(meta) {
     doubleSided,
   });
 
-  const [r, g, b] = srgb && srgb.length >= 3 ? srgb : [0.62745, 0.62745, 0.62745];
+  // --- Paleta B.I.C.H.O. (Azul principal · Naranjo secundario · Negro y Gris detalles) ---
+  const BLUE_NAVY = [0.08, 0.21, 0.62]; // #14369e — azul marino principal (carcasas exteriores)
+  const BLUE_BOLSA = [0.06, 0.16, 0.48]; // #0f297a — azul marino mate profundo (bolsa PVC)
+  const BLUE_ROYAL = [0.12, 0.32, 0.8]; // #1f52cc — azul cobalto vivo (disco, M1, bastidores, eje)
+  const BLUE_BRIGHT = [0.16, 0.48, 0.92]; // #297aeb — azul acento (piñones Z15, agua, PCB)
+  const ORANGE_MAIN = [0.95, 0.48, 0.03]; // #f27a08 — naranjo oficial B.I.C.H.O.
+  const ORANGE_DEEP = [0.88, 0.42, 0.03]; // #e06b08 — naranjo industrial (enlaces, lona trasera)
+  const ORANGE_BRONZE = [0.88, 0.56, 0.14]; // #e08f24 — bronce-naranjo metálico (Z100, pasadores)
+  const BLACK_RUBBER = [0.11, 0.12, 0.15]; // #1c1f26 — caucho / negro mate (orugas, sellos, cables)
+  const BLACK_CHARCOAL = [0.18, 0.2, 0.25]; // #2e3340 — acero pavonado / grafito (esqueletos, cajas, corona)
+  const GRAY_GUNMETAL = [0.29, 0.32, 0.38]; // #4a5261 — tapas mecánicas, slurry, perfiles
+  const GRAY_STEEL = [0.54, 0.58, 0.64]; // #8a94a3 — acero satinado mecanizado (placas, aros, ejes)
+  const GRAY_ALU = [0.66, 0.7, 0.76]; // #a8b3c2 — aluminio cepillado (tubo Ø172, bloques, rodamientos)
+  const GRAY_LIGHT = [0.74, 0.77, 0.81]; // #bdc4cf — rodillos UHMW, detalles claros (nunca blanco)
 
-  // Fusion exporta (0,0,0) para texturas procedurales de acero galvanizado
-  if (/Acero galvanizado/i.test(matName) && r < 0.02 && g < 0.02 && b < 0.02) {
-    return make('Acero galvanizado (aro)', [0.64, 0.67, 0.7], 0.62, 0.42);
-  }
-  // Bolsa toroidal PVC 0.4 mm: lona PVC gris mate-satinada fiel al RGB del .step, sin brillo metálico espejo
+  // --- 1. Bolsa toroidal PVC (principal azul marino mate industrial) ---
   if (/Bolsa PVC/i.test(solid)) {
-    return make('Bolsa PVC 0.4mm', [r, g, b], 0.06, 0.64, 1.0, true);
+    return make('Bolsa PVC Azul BICHO', BLUE_BOLSA, 0.05, 0.66, 1.0, true);
   }
-  if (/Aluminio/i.test(matName)) {
-    // Aluminio cepillado industrial: atenúa ligeramente el F0 (0.96) de Fusion para evitar reflejos quemados a blanco
-    return make(matName, [r * 0.85, g * 0.86, b * 0.88], 0.76, 0.36);
-  }
-  if (/Acero.*Satinado/i.test(matName)) {
-    return make(matName, [r, g, b], 0.58, 0.42);
-  }
-  if (/Acero.*Rugoso/i.test(matName)) {
-    return make(matName, [r, g, b], 0.48, 0.56);
-  }
-  if (/Lat[oó]n/i.test(matName)) {
-    return make(matName, [r, g, b], 0.82, 0.28);
-  }
-  if (/Cobre/i.test(matName)) {
-    return make(matName, [r, g, b], 0.82, 0.28);
-  }
-  if (/Lona PVC/i.test(matName)) {
-    return make(matName, [r, g, b], 0.02, 0.74, 1.0, true);
-  }
-  if (/Caucho/i.test(matName)) {
-    return make(matName, [r, g, b], 0.02, 0.82);
-  }
-  if (/translucido/i.test(matName)) {
-    return make(matName, [r, g, b], 0.04, 0.28, 0.38, true);
-  }
-  if (/Pl[aá]stico|Superficie.*Mate/i.test(matName)) {
-    return make(matName, [r, g, b], 0.02, 0.6);
-  }
-  if (/Nil[oó]n/i.test(matName)) {
-    return make(matName, [r, g, b], 0.02, 0.54);
-  }
-  if (/Calcomania/i.test(matName)) {
-    return make(matName, [r, g, b], 0.04, 0.48);
-  }
-  if (/PCB/i.test(matName)) {
-    return make(matName, [r, g, b], 0.08, 0.42);
-  }
-  if (/Pintura.*Esmaltado|Opaque\(204/i.test(matName)) {
-    return make(matName, [r, g, b], 0.12, 0.38);
-  }
-  if (/^DIR /i.test(matName)) {
-    return make(matName, [r, g, b], 0.15, 0.44);
+  if (/Piton de inflado/i.test(solid)) {
+    return make('Válvula Acero Gris', GRAY_ALU, 0.75, 0.32);
   }
 
-  return make(matName, [r, g, b], 0.32, 0.48);
+  // --- 2. Casing plegable trasero (5 módulos: lona naranjo + aros acero gris + pasadores bronce-naranjo) ---
+  if (/^Casing$/i.test(top)) {
+    if (/Lona PVC/i.test(matName) || /^Lona/i.test(solid)) {
+      return make('Lona PVC Naranjo BICHO', ORANGE_DEEP, 0.04, 0.68, 1.0, true);
+    }
+    if (/Lat[oó]n|Pasador/i.test(matName + ' ' + solid)) {
+      return make('Pasador Bronce Naranjo', ORANGE_BRONZE, 0.78, 0.28);
+    }
+    return make('Acero Galvanizado Gris', GRAY_STEEL, 0.62, 0.4);
+  }
+
+  // --- 3. Calcomanías LIFT / FORK (naranjo + texto negro) ---
+  if (/Calcomania texto negro/i.test(matName)) {
+    return make('Calcomanía Texto Negro', [0.06, 0.07, 0.09], 0.04, 0.5);
+  }
+  if (/Calcomania amarilla|Calcomania roja/i.test(matName)) {
+    return make('Calcomanía Naranjo BICHO', ORANGE_MAIN, 0.06, 0.42);
+  }
+
+  // --- 4. Líneas de fluidos (agua azul + slurry gris oscuro) ---
+  if (/Tuberia agua|Manguera agua|Manifold agua|Riel de distribucion|Inyector/i.test(solid + ' ' + prod)) {
+    return make('Línea Agua Azul', BLUE_BRIGHT, 0.26, 0.36);
+  }
+  if (/Tuberia extraccion barro|Manguera barro|Niple extraccion|Capuchon colador/i.test(solid + ' ' + prod)) {
+    return make('Línea Slurry Grafito', GRAY_GUNMETAL, 0.45, 0.42);
+  }
+
+  // --- 5. Cabezal Erosionador ---
+  if (/^Cabezal/i.test(top)) {
+    // Carcasa exterior lata 0,8 mm y tubo D500x2: Azul marino principal
+    if (/Contenedor lata|Tubo D500x2|Soldadura filete 2/i.test(prod + ' ' + solid)) {
+      return make('Carcasa Azul Marino BICHO', BLUE_NAVY, 0.26, 0.36, 1.0, true);
+    }
+    if (/Aro labio/i.test(solid)) {
+      return make('Aro Acero Gris', GRAY_STEEL, 0.62, 0.38, 1.0, true);
+    }
+    if (/Anillo PTFE/i.test(prod)) {
+      return make('Sello PTFE Grafito', GRAY_GUNMETAL, 0.05, 0.55, 1.0, true);
+    }
+    // Disco frontal y 4 paletas: Azul cobalto vivo; 12 rastras + cola de pez: Naranjo B.I.C.H.O.
+    if (/^01 Cabezal/i.test(sub)) {
+      if (/Rastra|Cola de pez/i.test(solid + ' ' + prod)) {
+        return make('Rastras Naranjo BICHO', ORANGE_MAIN, 0.22, 0.34);
+      }
+      return make('Disco Cabezal Azul BICHO', BLUE_ROYAL, 0.24, 0.34);
+    }
+    // Eje 4140 + Brida: Azul; collarines: gris acero
+    if (/^02 Eje/i.test(sub)) {
+      if (/Eje|Brida/i.test(solid + ' ' + prod) && !/Soldadura/i.test(solid)) {
+        return make('Eje Cabezal Azul', BLUE_ROYAL, 0.36, 0.34);
+      }
+      return make('Acero Mecanizado Gris', GRAY_STEEL, 0.6, 0.4);
+    }
+    // Transmisión Cabezal: Servos SEW en Naranjo B.I.C.H.O.; Corona Z64 y piñones Z20 en Grafito oscuro
+    if (/Opaque\(204/i.test(matName) || /Servomotor|Reductor PSF/i.test(prod)) {
+      return make('Motor SEW Naranjo BICHO', ORANGE_MAIN, 0.24, 0.34);
+    }
+    if (/Corona m4|Pinon m4|Rastrillo/i.test(prod + ' ' + solid)) {
+      return make('Acero Templado Grafito', BLACK_CHARCOAL, 0.62, 0.36);
+    }
+    // Nodo sensores: caja gris humo translúcida + Arduino azul + IMU naranjo + cable negro
+    if (/translucido/i.test(matName)) {
+      return make('Caja Nodo Gris Translúcido', GRAY_GUNMETAL, 0.06, 0.28, 0.4, true);
+    }
+    if (/PCB azul/i.test(matName)) {
+      return make('PCB Arduino Azul', BLUE_BRIGHT, 0.12, 0.36);
+    }
+    if (/PCB morado/i.test(matName)) {
+      return make('PCB IMU Naranjo', ORANGE_MAIN, 0.12, 0.36);
+    }
+    if (/Rodamiento/i.test(prod)) {
+      return make('Rodamiento Acero Claro', GRAY_ALU, 0.72, 0.3);
+    }
+    if (/Caucho|negro/i.test(matName)) {
+      return make('Negro Mate Industrial', BLACK_RUBBER, 0.04, 0.78);
+    }
+    if (/Esqueleto 20x20/i.test(prod)) {
+      return make('Esqueleto Grafito Negro', BLACK_CHARCOAL, 0.55, 0.4);
+    }
+    if (/^08 Union lata/i.test(sub)) {
+      return make('Tornillería Acero Gris', GRAY_ALU, 0.68, 0.36);
+    }
+    return make('Placas Acero Gris', GRAY_STEEL, 0.54, 0.42);
+  }
+
+  // --- 6. Director Final (Azul principal + Naranjo secundario + esqueleto negro + engranajes gris acero) ---
+  if (/^Director/i.test(top)) {
+    // Servos SEW del Director: Naranjo B.I.C.H.O. con reductor grafito
+    if (/C5-A3 Servo SEW/i.test(prod)) {
+      if (/Reductor/i.test(solid)) return make('Reductor Grafito', BLACK_CHARCOAL, 0.58, 0.38);
+      return make('Motor SEW Naranjo BICHO', ORANGE_MAIN, 0.24, 0.34);
+    }
+    // Coronas Z76, piñones Z14, bolas y anillos de rodamiento: acero gris brillante
+    if (/DIR comprado/i.test(matName) || /^Bola\b/i.test(solid)) {
+      return make('Rodamiento Acero Gris', GRAY_ALU, 0.72, 0.3);
+    }
+    // Esqueleto 20×20×2: negro/grafito estructural
+    if (/DIR tiras/i.test(matName)) {
+      return make('Esqueleto Grafito Negro', BLACK_CHARCOAL, 0.52, 0.4);
+    }
+    // Anillos de enlace: naranjo industrial
+    if (/DIR enlace/i.test(matName)) {
+      return make('Enlace Naranjo BICHO', ORANGE_DEEP, 0.22, 0.38);
+    }
+    // Tramo B (M1): Azul cobalto vivo
+    if (/DIR gira M1/i.test(matName)) {
+      return make('Director M1 Azul BICHO', BLUE_ROYAL, 0.24, 0.36);
+    }
+    // Tramo C (M2): Naranjo B.I.C.H.O. (contraste claro con M1 azul y Cabezal azul marino!)
+    if (/DIR gira M2/i.test(matName)) {
+      return make('Director M2 Naranjo BICHO', ORANGE_MAIN, 0.24, 0.36);
+    }
+    // Tramo A (Base fija): Azul marino profundo
+    if (/DIR fijo/i.test(matName)) {
+      return make('Director Base Azul Marino', BLUE_NAVY, 0.24, 0.36);
+    }
+    if (/Union lata/i.test(prod)) {
+      return make('Tornillería Acero Gris', GRAY_ALU, 0.68, 0.36);
+    }
+    return make('Acero Mecanizado Gris', GRAY_STEEL, 0.58, 0.42);
+  }
+
+  // --- 7. Propulsor (incluye Reductor de fricción delantero, 10 orugas y Caja trasera de motores) ---
+  if (/^Prop[uú]lsor/i.test(top)) {
+    // Carcasas exteriores RF7 / CT7 / Casing 5 franjas / Tapa trasera CT6: Azul marino principal B.I.C.H.O.
+    if (/RF7 Casing|CT7 Casing|^CT6\b/i.test(solid)) {
+      return make('Carcasa Azul Marino BICHO', BLUE_NAVY, 0.26, 0.36, 1.0, true);
+    }
+    if (/^Casing propulsor/i.test(sub)) {
+      return make('Carcasa Azul Marino BICHO', BLUE_NAVY, 0.26, 0.36, 1.0, true);
+    }
+    if (/^Tapa engranajes/i.test(sub)) {
+      return make('Tapa Engranajes Grafito', GRAY_GUNMETAL, 0.52, 0.42, 1.0, true);
+    }
+    // 60 Rodillos UHMW: gris claro satinado (nunca blanco) + ejes negros
+    if (/RF4 Rodillo UHMW/i.test(solid)) {
+      return make('Rodillo UHMW Gris Claro', GRAY_LIGHT, 0.04, 0.52);
+    }
+    if (/Reductor de friccion/i.test(sub) && /^RF4 Eje/i.test(solid)) {
+      return make('Eje Pavonado Negro', BLACK_CHARCOAL, 0.6, 0.38);
+    }
+    // 6 Motores SEW L (3 delanteros + 3 traseros): Naranjo B.I.C.H.O. + cajas angulares negro grafito
+    if (/Motor SEW/i.test(solid)) {
+      return make('Motor SEW Naranjo BICHO', ORANGE_MAIN, 0.24, 0.34);
+    }
+    if (/Caja angular SEW|Caja angular comprada/i.test(solid)) {
+      return make('Caja Angular Grafito', BLACK_CHARCOAL, 0.58, 0.38);
+    }
+    // 10 Orugas desmontables: Bandas caucho NEGRO + Bastidor AZUL + Pernos gancho NARANJO + Rodillos gris acero
+    if (/Banda REFERENCIAL|Banda 136/i.test(solid + ' ' + prod)) {
+      return make('Banda Oruga Negro Mate', BLACK_RUBBER, 0.04, 0.8);
+    }
+    if (/Bastidor oruga/i.test(solid + ' ' + prod)) {
+      return make('Bastidor Oruga Azul BICHO', BLUE_ROYAL, 0.38, 0.38);
+    }
+    if (/Perno gancho|Tornillo M3x6|Tope tensor|Travesano|Soporte central|lengueta/i.test(solid)) {
+      return make('Detalle Naranjo BICHO', ORANGE_MAIN, 0.24, 0.38);
+    }
+    if (/Rodamiento 6000|Rodamiento con brida|Pinon motriz|Rodillo tensor/i.test(solid)) {
+      return make('Acero Rodamiento Gris', GRAY_ALU, 0.68, 0.34);
+    }
+    // Transmisión central: Tubo Ø172 Aluminio gris + Rueda Z100 Bronce-naranjo + Piñones Z15 Azul vivo + Ejes naranjo
+    if (/Tubo central alu/i.test(solid)) {
+      return make('Tubo Central Aluminio Gris', GRAY_ALU, 0.7, 0.36);
+    }
+    if (/Rueda central|Adaptador/i.test(solid) || /Lat[oó]n/i.test(matName)) {
+      return make('Engranaje Z100 Bronce Naranjo', ORANGE_BRONZE, 0.74, 0.28);
+    }
+    if (/Pinon motor|Pinon.*bahia|^Pinon\b/i.test(solid) || /azul/i.test(matName)) {
+      return make('Piñón Z15 Azul BICHO', BLUE_BRIGHT, 0.36, 0.34);
+    }
+    if (/Chaveta|Munon pinon/i.test(solid)) {
+      return make('Eje Piñón Naranjo', ORANGE_MAIN, 0.35, 0.36);
+    }
+    if (/Pl[aá]stico.*negro|Casquillo|Reten|Perno M5|Tornillo tensor|Contratuerca|Prisionero/i.test(matName + ' ' + solid)) {
+      return make('Fijación Negro Mate', BLACK_RUBBER, 0.08, 0.72);
+    }
+    if (/Perfil hueco/i.test(prod)) {
+      return make('Estructura Propulsor Grafito', GRAY_GUNMETAL, 0.56, 0.42);
+    }
+    return make('Acero Estructural Gris', GRAY_STEEL, 0.56, 0.42);
+  }
+
+  return make('Acero Mecanizado Gris', GRAY_STEEL, 0.55, 0.42);
 }

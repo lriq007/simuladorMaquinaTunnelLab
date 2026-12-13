@@ -28,6 +28,7 @@ export function fmt(n: number, d = 1) {
 
 export function Slider(props: {
   label: string;
+  labelNode?: ReactNode;
   value: number;
   min: number;
   max: number;
@@ -37,13 +38,13 @@ export function Slider(props: {
   onChange: (v: number) => void;
   id?: string;
 }) {
-  const { label, value, min, max, step = 1, unit, display, onChange } = props;
+  const { label, labelNode, value, min, max, step = 1, unit, display, onChange } = props;
   const p = ((value - min) / (max - min)) * 100;
   const id = props.id ?? `s-${label.replace(/\W+/g, '-').toLowerCase()}`;
   return (
     <div className="slider">
       <label className="t-label" htmlFor={id}>
-        {label}
+        {labelNode ?? label}
       </label>
       <span className="val">
         {display ?? fmt(value, step < 1 ? 1 : 0)}

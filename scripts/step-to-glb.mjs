@@ -128,7 +128,7 @@ const build = (n, depth) => {
 };
 scene.addChild(build(result.root, 0));
 
-const glbPath = path.join(outDir, 'bicho.glb');
+const glbPath = path.join(outDir, 'bicho-v2.glb');
 await new NodeIO().write(glbPath, doc);
 console.log(`  → ${glbPath} (${(fs.statSync(glbPath).size / 1e6).toFixed(1)} MB, ${materials.size} materiales PBR)`);
 
@@ -143,7 +143,7 @@ for (const x of [bbox.min[0], bbox.max[0]])
     for (const z of [bbox.min[2], bbox.max[2]]) rb.expandByPoint(new THREE.Vector3(x, y, z).applyEuler(e));
 const rc = rb.getCenter(new THREE.Vector3());
 const offset = [-rc.x, -rc.y, -rb.min.z].map((v) => +v.toFixed(4));
-const cfgPath = path.join(outDir, 'bicho.config.json');
+const cfgPath = path.join(outDir, 'bicho-v2.config.json');
 if (!fs.existsSync(cfgPath)) {
   fs.writeFileSync(
     cfgPath,

@@ -152,10 +152,10 @@ export function SteeringPanel() {
           </div>
           <div className="legend">
             <span>
-              <i style={{ background: '#3b82f6' }} /> Tramo M1 (azul)
+              <i style={{ background: '#2563eb' }} /> Tramo M1 (azul)
             </span>
             <span>
-              <i style={{ background: '#14b8a6' }} /> Tramo M2 (turquesa)
+              <i style={{ background: '#ef8b01' }} /> Tramo M2 (naranjo)
             </span>
             <span>
               <i style={{ background: '#FFFFFF' }} /> Resultante
@@ -164,6 +164,11 @@ export function SteeringPanel() {
 
           <Slider
             label="Motor M1 · θ₁"
+            labelNode={
+              <>
+                Motor M1 · <span style={{ textTransform: 'none' }}>θ₁</span>
+              </>
+            }
             value={Math.round(sim.theta1Target)}
             min={0}
             max={359}
@@ -175,6 +180,11 @@ export function SteeringPanel() {
           />
           <Slider
             label="Motor M2 · φ (180° = recto)"
+            labelNode={
+              <>
+                Motor M2 · <span style={{ textTransform: 'none' }}>φ</span> (180° = recto)
+              </>
+            }
             value={Math.round(sim.phiTarget)}
             min={120}
             max={240}
@@ -221,7 +231,7 @@ export function SteeringPanel() {
           </div>
         </div>
       </aside>
-      <div className="hint">Azul: tramo M1 · turquesa: tramo M2 · flecha naranja: hacia dónde apunta el frente</div>
+      <div className="hint">Azul: tramo M1 · naranjo: tramo M2 · flecha naranja: hacia dónde apunta el frente</div>
       {theoryOpen && <Theory alpha={a} onClose={() => store.set({ theoryOpen: false })} />}
     </>
   );

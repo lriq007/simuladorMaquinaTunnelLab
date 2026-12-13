@@ -62,7 +62,7 @@ export const MODULES: ModuleSpec[] = [
     name: 'Cabezal',
     tagline: 'Corte mecánico A2 · bidireccional',
     description:
-      'Disco Ø500×20 azul con 12 rastras rojas, cola de pez central y 4 paletas con dientes planos. Dos servomotores SEW CMP71M rojos con planetarios PSF322 mueven la corona m4 z64 a 6 rpm nominales, con manifold de 6 inyectores de agua, rastrillo fijo y nodo de sensores (Arduino azul + IMU BNO086 morado).',
+      'Disco Ø500×20 azul con 12 rastras naranjas, cola de pez central y 4 paletas con dientes planos. Dos servomotores SEW CMP71M naranjos con planetarios PSF322 mueven la corona m4 z64 grafito a 6 rpm nominales, con manifold azul de 6 inyectores de agua, rastrillo fijo y nodo de sensores (Arduino azul + IMU BNO086).',
     hero: { value: 'Ø500', unit: 'MM', caption: '6 rpm · 30 mm/min nominal' },
     specs: [
       { label: 'Rastras de corte', value: '12', note: '8 interiores + 2 calibre + 2 arco interior' },
@@ -80,13 +80,13 @@ export const MODULES: ModuleSpec[] = [
     name: 'Director',
     tagline: 'Mando polar M1/M2 · junta oblicua 10° · apoyo de rodadura',
     description:
-      'Conjunto articulado de 3 tramos codificados por color (oro fijo, azul M1, turquesa M2, enlaces naranjos y esqueleto morado) con dos servos SEW CMP sobre rodamientos de 66 bolas (Z76/Z14 m4) y junta oblicua de 10°. Su base trasera integra el anillo de rodadura con 60 rodillos UHMW y 3 motores SEW L frente a la bolsa toroidal.',
+      'Conjunto articulado de 3 tramos en paleta B.I.C.H.O. (base azul marino, tramo M1 azul, brida oblicua M2 naranja y esqueleto negro grafito) con dos servos SEW CMP naranjos sobre rodamientos de 66 bolas (Z76/Z14 m4) y junta oblicua de 10°. Su base trasera integra el anillo de rodadura con 60 rodillos UHMW grises y 3 motores SEW L.',
     hero: { value: '10°', unit: '', caption: 'Operación ≤1,7° · maniobra ≤5°' },
     specs: [
       { label: 'Junta oblicua', value: '10°', note: 'β = acos(cos²10° + sen²10°·cos ψ)' },
       { label: 'Accionamiento', value: '2× SEW CMP', note: 'Corona Z76 / piñón Z14 m4 · 2×66 bolas' },
       { label: 'Apoyo trasero', value: '60 rodillos', note: 'UHMW en 3 filas × 20 + 3 motores SEW L' },
-      { label: 'Envolvente', value: 'Ø500 × 986', unit: 'mm', note: 'Esqueleto morado 20×20×2 · patrón de 5' },
+      { label: 'Envolvente', value: 'Ø500 × 986', unit: 'mm', note: 'Esqueleto grafito 20×20×2 · patrón de 5' },
       { label: 'Masa estimada', value: '≈215', unit: 'kg' },
     ],
     complexity: 'Media',
@@ -98,13 +98,13 @@ export const MODULES: ModuleSpec[] = [
     name: 'Propulsión',
     tagline: 'Bolsa toroidal PVC · 10 orugas · transmisión Z100/Z15',
     description:
-      'Bolsa toroidal de lona PVC 0,4 mm (≤25 psi nominal) que presiona contra el túnel. Diez casetes de oruga desmontables (2×5 en patrón de 72°, con cajas angulares de aluminio y pernos gancho amarillos) se accionan desde el tubo central de aluminio Ø172 mediante la rueda de latón Z100, 5 piñones azules Z15 y la caja trasera con 3 motores SEW L.',
+      'Bolsa toroidal de lona PVC azul marino 0,4 mm (≤25 psi nominal) que presiona contra el túnel. Diez casetes de oruga desmontables de caucho negro y bastidor azul (2×5 en patrón de 72°, con detalles naranjos y cajas angulares grafito) se accionan desde el tubo central de aluminio gris Ø172 mediante la rueda Z100, 5 piñones azules Z15 y la caja trasera con 3 motores SEW L naranjos.',
     hero: { value: '10', unit: 'ORUGAS', caption: '2 secciones × 5 · transmisión central' },
     specs: [
-      { label: 'Bolsa toroidal', value: 'Ø500 × 1.500', unit: 'mm', note: 'Lona PVC 0,4 mm · válvula inflado · ≤25 psi' },
-      { label: 'Orugas desmontables', value: '10 × 136', unit: 'mm', note: 'Bastidor plegado + caja angular alu + tensores' },
-      { label: 'Transmisión central', value: 'Z15 / Z100', note: 'Tubo Ø172 alu + rueda Z100 latón + 5 Z15 azules' },
-      { label: 'Caja trasera', value: '3× SEW L', note: 'Motores traseros + placa CT6 + 4 escuadras CT10' },
+      { label: 'Bolsa toroidal', value: 'Ø500 × 1.500', unit: 'mm', note: 'Lona PVC azul 0,4 mm · válvula inflado · ≤25 psi' },
+      { label: 'Orugas desmontables', value: '10 × 136', unit: 'mm', note: 'Banda negra + bastidor azul + detalles naranjos' },
+      { label: 'Transmisión central', value: 'Z15 / Z100', note: 'Tubo Ø172 gris + rueda Z100 bronce + 5 Z15 azules' },
+      { label: 'Caja trasera', value: '3× SEW L', note: 'Motores naranjos + placa CT6 gris + 4 escuadras CT10' },
       { label: 'Masa estimada', value: '≈165', unit: 'kg' },
     ],
     complexity: 'Alta',
@@ -116,11 +116,11 @@ export const MODULES: ModuleSpec[] = [
     name: 'Casing plegable',
     tagline: '5 módulos apilados + pasadores de latón',
     description:
-      'Cinco módulos plegables de 85 mm apilados en la cola (Módulo 1 a Módulo 5) unidos por 4 juegos de pasadores de latón Ø6×30 y vinculados a la propulsión con 4 escuadras CT10. Cada módulo combina aros galvanizados Ø500, 8 aletas desplegables y lona PVC terracota.',
-    hero: { value: '5', unit: 'MÓDULOS', caption: 'Aros Ø500 + 8 aletas + lona PVC terracota' },
+      'Cinco módulos plegables de 85 mm apilados en la cola (Módulo 1 a Módulo 5) unidos por 4 juegos de pasadores Ø6×30 y vinculados a la propulsión con 4 escuadras CT10. Cada módulo combina aros galvanizados grises Ø500, 8 aletas desplegables y lona PVC naranja.',
+    hero: { value: '5', unit: 'MÓDULOS', caption: 'Aros grises Ø500 + 8 aletas + lona PVC naranja' },
     specs: [
-      { label: 'Módulo plegable', value: 'Ø500 × 85', unit: 'mm', note: '4+4 aletas galvanizadas + lona PVC terracota' },
-      { label: 'Pila en CAD', value: '5 módulos', note: '265 mm apilados · 4 juegos de pasadores latón U1–U4' },
+      { label: 'Módulo plegable', value: 'Ø500 × 85', unit: 'mm', note: '4+4 aletas acero gris + lona PVC naranja' },
+      { label: 'Pila en CAD', value: '5 módulos', note: '265 mm apilados · 4 juegos de pasadores U1–U4' },
       { label: 'Rampa lanzamiento', value: '4,0 m · 5°', note: 'Huella 10,8×2,03 m · winche + 4 eco-blocks' },
       { label: 'Masa estimada', value: '≈58', unit: 'kg', note: 'Pila de 5 módulos + pasadores' },
     ],
@@ -169,15 +169,15 @@ export interface CalloutSpec {
 
 /** Etiquetas descriptivas de piezas internas que se muestran al expandir la vista explosionada. */
 export const EXPLODED_CALLOUTS: CalloutSpec[] = [
-  { id: 'rotor', label: 'Cabezal · Disco Ø500 y 12 rastras', detail: 'Disco azul, 12 rastras rojas y cola de pez', color: '#c43527', moduleId: 'cabezal', band: 'bottom' },
-  { id: 'cabezal-drive', label: 'Cabezal · 2× SEW · Corona Z64 · IMU', detail: 'Servos SEW rojos, eje azul y nodo Arduino/IMU', color: '#cc0605', moduleId: 'cabezal', band: 'top' },
-  { id: 'director-joint', label: 'Director · Junta oblicua 10°', detail: 'M1 azul · M2 turquesa · Z76 · 2×66 bolas', color: '#0f8a7e', moduleId: 'direccion', band: 'top' },
-  { id: 'director-base', label: 'Director · Base y 60 rodillos UHMW', detail: 'Base oro + apoyo 60 rodillos + 3× SEW L', color: '#b08232', moduleId: 'direccion', band: 'bottom' },
-  { id: 'orugas', label: 'Propulsión · 10 Casetes de orugas', detail: '2×5 casetes desmontables con cajas angulares', color: '#a8b0bc', moduleId: 'propulsion', band: 'bottom' },
-  { id: 'propulsor-spine', label: 'Propulsión · Tubo Ø172 y Z100/Z15', detail: 'Rueda latón Z100 + 5 piñones azules Z15', color: '#f3cb7c', moduleId: 'propulsion', band: 'bottom' },
-  { id: 'propulsor-rear', label: 'Propulsión · Caja 3× SEW traseros', detail: '3 motores SEW L + tapa CT6 y escuadras CT10', color: '#8f98a8', moduleId: 'propulsion', band: 'bottom' },
-  { id: 'casing-mods', label: 'Casing plegable · 5 Módulos', detail: 'Aros galv. · lona terracota · pasadores latón', color: '#e0785a', moduleId: 'casing', band: 'top' },
-  { id: 'pipes', label: 'Tuberías · Agua Ø25 y Slurry 2"', detail: 'Líneas continuas de lavado y extracción', color: '#c0c6d0', moduleId: 'muck', band: 'top' },
+  { id: 'rotor', label: 'Cabezal · Disco Ø500 y 12 rastras', detail: 'Disco azul, 12 rastras naranjas y cola de pez', color: '#ef8b01', moduleId: 'cabezal', band: 'bottom' },
+  { id: 'cabezal-drive', label: 'Cabezal · 2× SEW · Corona Z64 · IMU', detail: 'Servos SEW naranjos, corona grafito y nodo sensores', color: '#1f66d9', moduleId: 'cabezal', band: 'top' },
+  { id: 'director-joint', label: 'Director · Junta oblicua 10°', detail: 'M1 azul · M2 naranja · Z76 · 2×66 bolas', color: '#ef8b01', moduleId: 'direccion', band: 'top' },
+  { id: 'director-base', label: 'Director · Base y 60 rodillos UHMW', detail: 'Base azul marino + 60 rodillos grises + 3× SEW L', color: '#173db3', moduleId: 'direccion', band: 'bottom' },
+  { id: 'orugas', label: 'Propulsión · 10 Casetes de orugas', detail: 'Banda negra + bastidor azul + detalles naranjos', color: '#173db3', moduleId: 'propulsion', band: 'bottom' },
+  { id: 'propulsor-spine', label: 'Propulsión · Tubo Ø172 y Z100/Z15', detail: 'Tubo gris + rueda Z100 bronce + 5 piñones azules', color: '#e08f24', moduleId: 'propulsion', band: 'bottom' },
+  { id: 'propulsor-rear', label: 'Propulsión · Caja 3× SEW traseros', detail: '3 motores SEW L naranjos + tapa CT6 gris', color: '#ef8b01', moduleId: 'propulsion', band: 'bottom' },
+  { id: 'casing-mods', label: 'Casing plegable · 5 Módulos', detail: 'Aros grises · lona naranja · pasadores bronce', color: '#d97008', moduleId: 'casing', band: 'top' },
+  { id: 'pipes', label: 'Tuberías · Agua Ø25 y Slurry 2"', detail: 'Agua azul Ø25 y extracción slurry 2" grafito', color: '#1f66d9', moduleId: 'muck', band: 'top' },
 ];
 
 export const HERO_STATS = [

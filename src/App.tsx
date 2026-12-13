@@ -37,7 +37,7 @@ function Stage({ onError }: { onError: () => void }) {
     scene.onCallouts = (pts) => calloutSink.current?.(pts);
     scene.onHoverPart = (info) => hoverSink.current?.(info);
     scene.onRealGeometry = (ok) => {
-      if (ok) console.info('[BICHO] Geometría real cargada desde models/bicho.glb');
+      if (ok) console.info('[BICHO] Geometría real cargada desde models/bicho-v2.glb');
     };
     const unsub = store.subscribe(() => scene?.setUi(store.get()));
     return () => {

@@ -271,6 +271,9 @@ export class BichoScene {
       const nextTgt = new THREE.Vector3(baseTgt.x, this.showroom.axisY - 0.02 + 0.14 * ui.explode, baseTgt.z);
       this.camGoal = { pos: nextTgt.clone().add(offset), target: nextTgt };
     }
+    if (ui.explode !== prev.explode && this.mode === 'steering' && !this.userOrbiting && this.introT < 0) {
+      this.focus('direccion', true);
+    }
     if (ui.driveCamera !== prev.driveCamera) this.driveCamInit = false;
     if (ui.introDone && !prev.introDone) {
       this.introT = -1;
@@ -332,11 +335,13 @@ export class BichoScene {
     anchorObj.updateWorldMatrix(true, false);
     const a = anchorObj.getWorldPosition(new THREE.Vector3());
     const local = display.worldToLocal(a.clone());
-    local.y = this.showroom.axisY - 0.06;
+    const exp = this.ui.explode;
+    local.y = this.showroom.axisY - 0.06 + (steering ? 0.15 * exp : 0);
     local.z += FOCUS[id].dz;
     const f: [number, number, number] = steering ? [3.55, 0.62, 1.1] : FOCUS[id].offset;
-    if (steering) local.z += 0.58;
-    const camLocal = local.clone().add(new THREE.Vector3(f[0], f[1], f[2]).multiplyScalar(this.portraitFactor()));
+    if (steering) local.z += 0.58 + 0.42 * exp;
+    const scale = this.portraitFactor() * (steering ? 1 + 0.34 * exp : 1);
+    const camLocal = local.clone().add(new THREE.Vector3(f[0], f[1], f[2]).multiplyScalar(scale));
     this.camGoal = {
       pos: display.localToWorld(camLocal),
       target: display.localToWorld(local.clone()),

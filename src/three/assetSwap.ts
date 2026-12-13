@@ -8,8 +8,8 @@ import type { MatKind } from './materials';
 /**
  * Reemplazo por la geometría real del archivo .step (Fusion 360 → STEP → GLB).
  *
- * public/models/bicho.glb          geometría en alta resolución con materiales calibrados del STEP
- * public/models/bicho.config.json  transformación y mapeo de componentes → piezas animadas
+ * public/models/bicho-v2.glb          geometría en alta resolución con paleta B.I.C.H.O.
+ * public/models/bicho-v2.config.json  transformación y mapeo de componentes → piezas animadas
  */
 type Target =
   | 'cabezal'
@@ -102,25 +102,25 @@ const MODULE_OF: Record<Target, ModuleId> = {
 
 /** Etiquetas descriptivas mostradas al pasar el cursor sobre cada pieza 3D. */
 const PART_LABEL_OF: Record<Target, string> = {
-  cabezal: 'Cabezal · Disco Ø500 azul, 12 rastras rojas, cola de pez y 4 paletas',
-  'cabezal-eje': 'Cabezal · Eje 4140 D50 azul y corona Z64 m4',
-  'cabezal-interior': 'Cabezal · 2× Servos SEW rojos, manifold de 6 inyectores y nodo Arduino + IMU',
-  'cabezal-casing': 'Cabezal · Carcasa exterior lata 0,8 mm, sello PTFE y marcas LIFT/FORK',
-  'direccion-base': 'Director · Base fija oro, servo M1, 60 rodillos UHMW y 3 motores SEW L',
-  'direccion-base-casing': 'Director · Carcasa exterior base (tramo M1 y apoyo de rodadura)',
-  cuna1: 'Director · Tramo giratorio M1 azul, corona Z76, 66 bolas y servo M2',
-  'cuna1-casing': 'Director · Carcasa exterior tramo M1 y marcas FORK',
-  cuna2: 'Director · Brida oblicua delantera M2 turquesa (10°) y 66 bolas',
-  'cuna2-casing': 'Director · Carcasa exterior tramo M2 y marcas LIFT',
-  propulsor: 'Propulsión · Tubo central alu Ø172, rueda latón Z100 y 5 piñones azules Z15',
-  'propulsor-casing': 'Propulsión · 5 franjas de carcasa lata 0,8 mm y tapas de engranajes',
-  'propulsor-trasero': 'Propulsión · Caja trasera con 3 motores SEW L y placa CT1',
-  'propulsor-trasero-tapa': 'Propulsión · Placa trasera CT6 y 4 escuadras CT10 al casing',
-  'propulsor-trasero-casing': 'Propulsión · Carcasa exterior lata 0,8 mm caja trasera de motores',
-  orugas: 'Propulsión · Casete de oruga desmontable (banda 136 + caja angular de aluminio)',
-  bolsa: 'Propulsión · Bolsa toroidal de lona PVC 0,4 mm y válvula de inflado',
-  casing: 'Casing plegable · Módulo desplegable con aros galv., lona PVC terracota y pasadores de latón',
-  muck: 'Extracción · Tubería de agua Ø25 y línea de extracción slurry 2"',
+  cabezal: 'Cabezal · Disco Ø500 azul, 12 rastras naranjas, cola de pez y 4 paletas',
+  'cabezal-eje': 'Cabezal · Eje 4140 D50 azul y corona Z64 grafito',
+  'cabezal-interior': 'Cabezal · 2× Servos SEW naranjos, manifold de agua azul y nodo Arduino + IMU',
+  'cabezal-casing': 'Cabezal · Carcasa exterior azul marino lata 0,8 mm y marcas LIFT/FORK',
+  'direccion-base': 'Director · Base fija azul marino, servo M1 naranjo, 60 rodillos UHMW y 3× SEW L',
+  'direccion-base-casing': 'Director · Carcasa exterior base azul marino y collar delantero azul',
+  cuna1: 'Director · Tramo giratorio M1 azul, corona Z76, 66 bolas y servo M2 naranjo',
+  'cuna1-casing': 'Director · Carcasa exterior tramo M1 azul y marcas FORK',
+  cuna2: 'Director · Brida oblicua delantera M2 naranja (10°) y 66 bolas',
+  'cuna2-casing': 'Director · Carcasa exterior tramo M2 naranja y marcas LIFT',
+  propulsor: 'Propulsión · Tubo central alu Ø172 gris, rueda Z100 bronce-naranjo y 5 piñones azules Z15',
+  'propulsor-casing': 'Propulsión · 5 franjas de carcasa azul marino lata 0,8 mm y tapas grafito',
+  'propulsor-trasero': 'Propulsión · Caja trasera gris con 3 motores SEW L naranjos y placa CT1',
+  'propulsor-trasero-tapa': 'Propulsión · Placa trasera CT6 azul marino y 4 escuadras CT10 al casing',
+  'propulsor-trasero-casing': 'Propulsión · Carcasa exterior azul marino lata 0,8 mm caja trasera de motores',
+  orugas: 'Propulsión · Casete de oruga desmontable (banda negra + bastidor azul + detalles naranjos)',
+  bolsa: 'Propulsión · Bolsa toroidal de lona PVC azul marino 0,4 mm',
+  casing: 'Casing plegable · Módulo desplegable con aros acero gris, lona naranja y pasadores bronce',
+  muck: 'Extracción · Tubería de agua Ø25 azul y línea de extracción slurry 2" grafito',
   fijo: 'Estructura fija',
 };
 
@@ -147,10 +147,13 @@ function matchTarget(name: string, map: Record<string, Target> | undefined): Tar
   return null;
 }
 
+const MODEL_FILE = 'bicho-v2.glb';
+const CONFIG_FILE = 'bicho-v2.config.json';
+
 export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
   const base = `${import.meta.env.BASE_URL}models/`;
   try {
-    const head = await fetch(`${base}bicho.glb`, { method: 'HEAD' });
+    const head = await fetch(`${base}${MODEL_FILE}`, { method: 'HEAD' });
     const type = head.headers.get('content-type') || '';
     if (!head.ok || type.includes('text/html')) return false;
   } catch {
@@ -158,7 +161,7 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
   }
   let cfg: SwapConfig = {};
   try {
-    const r = await fetch(`${base}bicho.config.json`);
+    const r = await fetch(`${base}${CONFIG_FILE}`, { cache: 'no-cache' });
     if (r.ok && !(r.headers.get('content-type') || '').includes('text/html')) cfg = await r.json();
   } catch {
     /* configuración por defecto */
@@ -167,8 +170,8 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
   await MeshoptDecoder.ready;
   const loader = new GLTFLoader();
   loader.setMeshoptDecoder(MeshoptDecoder);
-  const gltf = await loader.loadAsync(`${base}bicho.glb`).catch((err) => {
-    console.error('[BICHO] Error cargando bicho.glb:', err);
+  const gltf = await loader.loadAsync(`${base}${MODEL_FILE}`).catch((err) => {
+    console.error(`[BICHO] Error cargando ${MODEL_FILE}:`, err);
     return null;
   });
   if (!gltf) return false;

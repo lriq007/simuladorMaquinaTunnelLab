@@ -1,5 +1,5 @@
 {
-  "_ayuda": "Configuración generada desde Ensamble 2 Copy.step en alta definición sin simplificación destructiva. Eje largo Y → +Z, +Z_CAD (cáncamos de izaje) → +Y arriba. Conserva los 35 colores AP214 exactos del .step y separa cada carcasa exterior para desvanecimiento completo en vista explosionada.",
+  "_ayuda": "Configuración generada desde Ensamble 2 Copy.step en alta definición sin simplificación destructiva. Eje largo Y → +Z, +Z_CAD (cáncamos de izaje) → +Y arriba. Paleta oficial B.I.C.H.O. (azul principal, naranjo secundario, detalles negro/gris) y separación de todas las carcasas exteriores para desvanecimiento completo en vista explosionada.",
   "scale": 1,
   "rotationDeg": [-90, 0, 180],
   "offset": [0, 0, 1.135],
