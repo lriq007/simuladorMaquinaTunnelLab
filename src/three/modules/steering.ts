@@ -130,20 +130,23 @@ export function buildSteering(f: MaterialFactory): SteeringBuild {
       wedge2Mesh.geometry = createBeveledWedgeGeometry(R - 0.001, W2, ar, 128);
     }
     const t1 = THREE.MathUtils.degToRad(theta1Deg);
-    const ph = THREE.MathUtils.degToRad(phiDeg);
+    // ψ = φ - 180°: en pose neutra (φ = 180°), ψ = 0° y la junta oblicua de 10° queda recta y concéntrica.
+    // Cadena exacta: Rz(θ₁) · Ry(-α) · Rz(ψ) · Ry(+α).
+    // M2 gira alrededor de la normal exacta de la junta oblicua (z = 2.671 m) y el cabezal va apernado
+    // rígidamente a su brida plana delantera (z = 2.871 m) sin desplazamiento lateral ni excentricidad.
+    const psi = THREE.MathUtils.degToRad(phiDeg - 180);
     const al = THREE.MathUtils.degToRad(alphaDeg);
     wedge1Pivot.position.z = baseLen + gap * 0.85;
     wedge1Pivot.rotation.set(0, 0, t1);
     wedge1FrontMount.position.set(0, 0, W1 + gap);
     wedge1FrontMount.rotation.set(0, -al, 0);
-    wedge2Pivot.rotation.set(0, 0, ph);
-    wedge2FrontMount.position.set(0, 0, W2 + gap * 0.9);
-    wedge2FrontMount.rotation.set(0, -al, 0);
-    // El cabezal va apernado a la brida delantera (sin 3.er rodamiento ni cardán, SPEC-bicho-final).
-    // A φ=180°, Rz(-π) deja el frame del cabezal alineado con +X/+Y/+Z en pose neutra.
-    frontRoll.rotation.set(0, 0, -Math.PI);
+    wedge2Pivot.rotation.set(0, 0, psi);
+    wedge2FrontMount.position.set(0, 0, 0);
+    wedge2FrontMount.rotation.set(0, al, 0);
+    frontRoll.position.set(0, 0, W2 + gap * 0.9);
+    frontRoll.rotation.set(0, 0, 0);
     pinion1.rotation.z = -t1 * ((R - 0.03) / 0.02);
-    pinion2.rotation.z = -ph * ((R - 0.03) / 0.02);
+    pinion2.rotation.z = -psi * ((R - 0.03) / 0.02);
   };
 
   return {

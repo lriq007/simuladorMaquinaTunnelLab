@@ -13,9 +13,9 @@ export const LAYOUT = {
   rear: { z0: 0.0, z1: 0.265 },
   rearMotors: { z0: 0.273, z1: 0.385 },
   propulsor: { z0: 0.385, z1: 1.885 },
-  steeringBase: { z0: 1.885, z1: 2.293 }, // incluye anillo de rodadura delantero (z=1.885..1.997) + base M1 (z=1.997..2.293)
-  wedge1Length: 0.377, // M1 (z=2.293) → junta oblicua M2 (z=2.670)
-  wedge2Length: 0.201, // junta oblicua M2 (z=2.670) → brida cabezal (z=2.871)
+  steeringBase: { z0: 1.885, z1: 2.266 }, // anillo de rodadura delantero (z=1.885..1.997) + base fija M1 (z=1.997..2.266)
+  wedge1Length: 0.405, // plano M1 (z=2.266) → centro exacto de la junta oblicua 10° M2 (z=2.671)
+  wedge2Length: 0.200, // junta oblicua M2 (z=2.671) → brida plana delantera al cabezal (z=2.871)
   wedgeLength: 0.29, // referencia media para geometría procedural de respaldo
   cutterDriveLength: 0.565, // z=2.871 → 3.436
   cutterheadLength: 0.1, // z=3.436 → 3.536
@@ -174,7 +174,7 @@ export const EXPLODED_CALLOUTS: CalloutSpec[] = [
   { id: 'director-joint', label: 'Director · 2 Cuñas tipo F-35 (10°)', detail: 'Cuña 1 naranjo · Cuña 2 aluminio · núcleo libre Ø18 cm', color: '#ef8b01', moduleId: 'direccion', band: 'top' },
   { id: 'director-base', label: 'Reductor fricción · 60 rodillos UHMW', detail: 'Sándwich de acero + 60 rodillos + 3 motores delanteros', color: '#b3b6bf', moduleId: 'direccion', band: 'bottom' },
   { id: 'orugas', label: 'Propulsión · 10 Orugas en estrella', detail: '2×5 en pares con doble apoyo inferior (>600 kg)', color: '#b3b6bf', moduleId: 'propulsion', band: 'bottom' },
-  { id: 'propulsor-spine', label: 'Propulsión · Tubo Ø172 y Z100/Z15', detail: 'Discos acero 3 mm, perfiles huecos y rueda Z100 cobre', color: '#b87333', moduleId: 'propulsion', band: 'bottom' },
+  { id: 'propulsor-spine', label: 'Propulsión · Tubo Ø172 y Z100/Z15', detail: 'Discos acero 3 mm, perfiles huecos y rueda Z100 bronce', color: '#ef8b01', moduleId: 'propulsion', band: 'bottom' },
   { id: 'propulsor-rear', label: 'Propulsión · 3× Motores SEW traseros', detail: 'Motores en pares + tapa CT6 + 4 escuadras en "L"', color: '#ef8b01', moduleId: 'propulsion', band: 'bottom' },
   { id: 'casing-mods', label: 'Casing · Obturador plegable (≈6×)', detail: '5 módulos geotela + aros acero + pasadores latón', color: '#ef8b01', moduleId: 'casing', band: 'top' },
   { id: 'pipes', label: 'Umbilical · Agua Ø25 y Slurry 2"', detail: 'Bomba diafragma sin hélice · 30 m alámbrico', color: '#b3b6bf', moduleId: 'muck', band: 'top' },

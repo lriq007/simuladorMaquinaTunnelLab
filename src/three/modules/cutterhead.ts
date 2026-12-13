@@ -174,7 +174,8 @@ export function buildCutter(f: MaterialFactory): CutterBuild {
   const jets = new THREE.Points(geo, jetMat);
   jets.frustumCulled = false;
   jets.visible = false;
-  spinner.add(jets);
+  // El agua sale tipo ducha desde la cápsula/cámara fija detrás del disco, no gira con el disco
+  head.add(jets);
   const nozzles: [number, number][] = [];
   for (let k = 0; k < 8; k++) {
     const a = (k * Math.PI) / 4 + Math.PI / 8;
@@ -185,7 +186,7 @@ export function buildCutter(f: MaterialFactory): CutterBuild {
     const n = nozzles[i % nozzles.length];
     pos[i * 3] = n[0];
     pos[i * 3 + 1] = n[1];
-    pos[i * 3 + 2] = discZ + 0.05;
+    pos[i * 3 + 2] = 0.035;
     const spread = 0.12;
     vel[i * 3] = n[0] * 0.8 + (Math.random() - 0.5) * spread;
     vel[i * 3 + 1] = n[1] * 0.8 + (Math.random() - 0.5) * spread;

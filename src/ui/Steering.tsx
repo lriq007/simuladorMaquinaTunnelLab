@@ -93,8 +93,11 @@ export function SteeringPanel() {
   const theoryOpen = useUi((s) => s.theoryOpen);
   const stageId = useUi((s) => s.activeStageId);
   const [collapsed, setCollapsed] = useState(false);
-  // Mostrar preset activo solo si la telemetría real coincide (evita mostrar "Recto 0°" con deflexión manual)
-  const effectiveStageId = stageId === 'neutral' && snap.pilotTiltDeg > 0.4 ? null : stageId;
+  // Mostrar preset activo solo si la telemetría real coincide (evita mostrar un preset desfasado)
+  const effectiveStageId =
+    (stageId === 'neutral' && snap.pilotTiltDeg > 0.4) || (stageId && stageId !== 'neutral' && snap.pilotTiltDeg < 0.4)
+      ? null
+      : stageId;
   const stage = STAGES.find((s) => s.id === effectiveStageId);
   const a = sim.alphaDeg;
 

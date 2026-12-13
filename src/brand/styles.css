@@ -502,6 +502,22 @@ input[type='range']:active::-webkit-slider-thumb {
   pointer-events: none;
 }
 
+.intro-status {
+  position: absolute;
+  left: var(--gutter);
+  bottom: 36px;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  background: rgba(10, 14, 22, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(8px);
+  pointer-events: auto;
+  animation: fadeIn 0.4s ease both;
+}
+
 .intro .kicker {
   display: flex;
   align-items: center;
@@ -510,7 +526,7 @@ input[type='range']:active::-webkit-slider-thumb {
 }
 
 .intro .logo {
-  width: min(760px, 88vw);
+  width: min(640px, 42vw);
   aspect-ratio: 729 / 164;
 }
 

@@ -3,22 +3,23 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import { BRAND, type TextureSet } from './materials';
 
 /**
- * Mapa de entorno tipo estudio CAD neutro controlado (sin paneles HDR sobreexpuestos):
- * paredes gris-neutro equilibradas con softboxes suaves (intensidad 0.8–1.7) para que aceros,
- * aluminio, latón, cobre y pinturas muestren volumen y color fiel al .step sin quemarse a blanco.
+ * Mapa de entorno tipo estudio automotriz/CAD con contraste controlado:
+ * caja gris-pizarra media y tiras softbox alargadas a lo largo del eje de la máquina
+ * para esculpir reflejos metálicos nítidos en pintura azul marino con clearcoat,
+ * aluminio satinado, naranjo metálico, cromo y bolsa ámbar sin quemar a blanco.
  */
 export function createStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
   const s = new THREE.Scene();
   const room = new THREE.Mesh(
     new THREE.BoxGeometry(24, 14, 24),
-    new THREE.MeshBasicMaterial({ color: 0x707782, side: THREE.BackSide })
+    new THREE.MeshBasicMaterial({ color: 0x3f4757, side: THREE.BackSide })
   );
   room.position.y = 4.5;
   s.add(room);
 
   const bounceFloor = new THREE.Mesh(
     new THREE.PlaneGeometry(24, 24),
-    new THREE.MeshBasicMaterial({ color: 0x5c636e, side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: 0x313846, side: THREE.DoubleSide })
   );
   bounceFloor.rotation.x = -Math.PI / 2;
   bounceFloor.position.y = -2.4;
@@ -32,18 +33,22 @@ export function createStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Te
     p.lookAt(look);
     s.add(p);
   };
-  const c = new THREE.Vector3(0, 0.5, 0);
-  // Softbox cenital amplio y suave + paneles laterales neutros (baja intensidad: nunca clipea a blanco)
-  panel(10, 4.0, 1.55, new THREE.Vector3(0, 7.8, 0), c, 0xfafaf8);
-  panel(6, 4.5, 1.4, new THREE.Vector3(9.5, 3.2, 4.0), c, 0xffffff);
-  panel(6, 4.5, 1.15, new THREE.Vector3(-9.5, 3.0, -3.0), c, 0xf4f6f8);
-  panel(7, 3.5, 1.1, new THREE.Vector3(7.5, 2.0, -6.5), c, 0xf4f6f8);
-  panel(7, 3.5, 1.1, new THREE.Vector3(-7.5, 2.0, 6.5), c, 0xf8f6f2);
-  panel(8, 2.5, 1.0, new THREE.Vector3(0, 3.0, -10.0), c, 0xf0f2f5);
-  panel(7, 2.4, 1.05, new THREE.Vector3(2.5, 1.6, 9.8), c, 0xf8f6f2);
+  const c = new THREE.Vector3(0, 0.45, 0);
+  // Tira cenital principal alargada (reflejo especular continuo sobre el lomo del cilindro)
+  panel(2.4, 11.5, 2.05, new THREE.Vector3(0.4, 7.6, 0), c, 0xfffaf2);
+  // Softbox lateral principal cálido-neutro (esculpe flanco 3/4 y cabezal)
+  panel(6.5, 4.2, 1.78, new THREE.Vector3(9.5, 3.6, 4.4), c, 0xfff9f0);
+  // Tira trasera fría (recorte metálico de contorno para orugas negras y disco anodizado)
+  panel(6.0, 4.6, 1.6, new THREE.Vector3(-9.2, 3.8, -3.5), c, 0xdceaff);
+  // Softbox frontal (ilumina disco negro anodizado, rastras naranjas y cavidad del cabezal)
+  panel(6.8, 3.2, 1.42, new THREE.Vector3(2.4, 1.8, 9.8), c, 0xf8faff);
+  // Relleno trasero derecho e izquierdo para el casing obturador y rodamientos
+  panel(6.5, 3.4, 1.32, new THREE.Vector3(7.5, 2.3, -6.8), c, 0xeef4ff);
+  panel(6.5, 3.2, 1.22, new THREE.Vector3(-7.5, 2.2, 6.2), c, 0xf8f6f0);
+  panel(8.0, 2.6, 1.15, new THREE.Vector3(0, 3.2, -10.0), c, 0xe6effc);
 
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const tex = pmrem.fromScene(s, 0.04).texture;
+  const tex = pmrem.fromScene(s, 0.035).texture;
   pmrem.dispose();
   s.traverse((o) => {
     const m = o as THREE.Mesh;
@@ -179,17 +184,17 @@ export function createShowroom(tex: TextureSet, highQuality: boolean, w: number,
   display.add(shadow);
   disposables.push(shadowMat, shadow.geometry);
 
-  // Iluminación de estudio CAD neutra de 3 puntos (volumen nítido, plata satinada y colores vivos fieles al .step, cero brillos quemados)
+  // Iluminación de estudio escultórica de 4 puntos + contra-luz fría (separa piezas oscuras sin quemar reflejos)
   const lights: THREE.Light[] = [];
-  const hemi = new THREE.HemisphereLight(0xf6f7fa, 0x565d6a, 0.62);
-  const keyDir = new THREE.DirectionalLight(0xffffff, 1.08);
-  keyDir.position.set(4.5, 5.2, 5.5);
-  const fillDir = new THREE.DirectionalLight(0xf4f6fa, 0.72);
-  fillDir.position.set(-4.5, 2.8, 5.0);
-  const rim = new THREE.DirectionalLight(0xf8f5f0, 0.48);
-  rim.position.set(-2.5, 3.5, -5.5);
-  const underFill = new THREE.DirectionalLight(0xd0d6e0, 0.4);
-  underFill.position.set(2.0, -2.5, 2.5);
+  const hemi = new THREE.HemisphereLight(0xf2f6ff, 0x3b4252, 0.72);
+  const keyDir = new THREE.DirectionalLight(0xfffaf2, 1.38);
+  keyDir.position.set(4.8, 5.6, 5.4);
+  const fillDir = new THREE.DirectionalLight(0xe6f0ff, 0.9);
+  fillDir.position.set(-5.0, 3.2, 5.2);
+  const rim = new THREE.DirectionalLight(0xd6e6ff, 1.15);
+  rim.position.set(-3.2, 4.6, -5.8);
+  const underFill = new THREE.DirectionalLight(0xffeed8, 0.48);
+  underFill.position.set(2.2, -2.0, 3.0);
   lights.push(hemi, keyDir, fillDir, rim, underFill);
   group.add(...lights);
 

@@ -8,8 +8,8 @@ import { BRAND, type MatKind } from './materials';
 /**
  * Reemplazo por la geometría real del archivo .step (Fusion 360 → STEP → GLB).
  *
- * public/models/bicho-v3.glb          geometría en alta resolución (2.207 cuerpos STEP)
- * public/models/bicho-v3.config.json  transformación y mapeo de componentes → piezas animadas
+ * public/models/bicho-v4.glb          geometría en alta resolución (2.207 cuerpos STEP)
+ * public/models/bicho-v4.config.json  transformación y mapeo de componentes → piezas animadas
  */
 type Target =
   | 'cabezal'
@@ -147,8 +147,8 @@ function matchTarget(name: string, map: Record<string, Target> | undefined): Tar
   return null;
 }
 
-const MODEL_FILE = 'bicho-v3.glb';
-const CONFIG_FILE = 'bicho-v3.config.json';
+const MODEL_FILE = 'bicho-v4.glb';
+const CONFIG_FILE = 'bicho-v4.config.json';
 
 /**
  * Eleva cada material semántico "BICHO_*" del GLB a MeshPhysicalMaterial
@@ -180,11 +180,21 @@ function upgradeBichoMaterial(
     case 'BICHO_NavyFabric':
       m = new THREE.MeshPhysicalMaterial({
         name: src.name,
-        color: 0x091857,
+        color: 0x071654,
         metalness: 0.1,
-        roughness: 0.62,
-        sheen: 0.35,
+        roughness: 0.6,
+        sheen: 0.38,
         sheenColor: new THREE.Color(0x1f358a),
+      });
+      break;
+    case 'BICHO_NavyWater':
+      m = new THREE.MeshPhysicalMaterial({
+        name: src.name,
+        color: 0x0c2a9e,
+        metalness: 0.48,
+        roughness: 0.28,
+        clearcoat: 0.9,
+        clearcoatRoughness: 0.08,
       });
       break;
     case 'BICHO_Orange':
@@ -192,45 +202,56 @@ function upgradeBichoMaterial(
         name: src.name,
         color: BRAND.orange,
         metalness: 0.35,
-        roughness: 0.3,
+        roughness: 0.28,
         clearcoat: 1.0,
         clearcoatRoughness: 0.05,
+      });
+      break;
+    case 'BICHO_Bronze':
+    case 'BICHO_Copper':
+      m = new THREE.MeshPhysicalMaterial({
+        name: src.name,
+        color: 0xd47f17,
+        metalness: 0.9,
+        roughness: 0.28,
+        clearcoat: 0.3,
+        clearcoatRoughness: 0.18,
       });
       break;
     case 'BICHO_BlackAnodized':
       m = new THREE.MeshPhysicalMaterial({
         name: src.name,
-        color: 0x101114,
-        metalness: 0.6,
-        roughness: 0.42,
-        clearcoat: 0.6,
-        clearcoatRoughness: 0.25,
+        color: 0x13161d,
+        metalness: 0.58,
+        roughness: 0.38,
+        clearcoat: 0.65,
+        clearcoatRoughness: 0.22,
       });
       break;
     case 'BICHO_Rubber':
       m = new THREE.MeshPhysicalMaterial({
         name: src.name,
-        color: 0x15161a,
+        color: 0x181b22,
         metalness: 0,
-        roughness: 0.62,
-        sheen: 0.4,
-        sheenColor: new THREE.Color(0x30333d),
+        roughness: 0.58,
+        sheen: 0.45,
+        sheenColor: new THREE.Color(0x3a404f),
       });
       break;
     case 'BICHO_Gunmetal':
       m = new THREE.MeshPhysicalMaterial({
         name: src.name,
-        color: 0x2b2f3a,
-        metalness: 0.9,
+        color: 0x2d3240,
+        metalness: 0.88,
         roughness: 0.3,
-        clearcoat: 0.4,
-        clearcoatRoughness: 0.2,
+        clearcoat: 0.45,
+        clearcoatRoughness: 0.18,
       });
       break;
     case 'BICHO_SteelCan':
       m = new THREE.MeshPhysicalMaterial({
         name: src.name,
-        color: 0xa2a8b5,
+        color: 0xa6acb8,
         metalness: 0.86,
         roughness: 0.34,
         clearcoat: 0.3,
@@ -240,46 +261,38 @@ function upgradeBichoMaterial(
     case 'BICHO_Aluminum':
       m = new THREE.MeshPhysicalMaterial({
         name: src.name,
-        color: 0xbec3ce,
-        metalness: 0.86,
-        roughness: 0.34,
-        clearcoat: 0.22,
-        clearcoatRoughness: 0.24,
+        color: 0xc4c9d4,
+        metalness: 0.85,
+        roughness: 0.32,
+        clearcoat: 0.24,
+        clearcoatRoughness: 0.22,
       });
       break;
     case 'BICHO_Chrome':
       m = new THREE.MeshStandardMaterial({
         name: src.name,
         color: 0xe6e8f0,
-        metalness: 0.98,
-        roughness: 0.12,
-      });
-      break;
-    case 'BICHO_Copper':
-      m = new THREE.MeshStandardMaterial({
-        name: src.name,
-        color: 0xb87333,
-        metalness: 0.95,
-        roughness: 0.28,
+        metalness: 0.96,
+        roughness: 0.14,
       });
       break;
     case 'BICHO_UHMW':
       m = new THREE.MeshPhysicalMaterial({
         name: src.name,
-        color: 0xb8bdc7,
+        color: 0xbac0cb,
         metalness: 0.04,
-        roughness: 0.48,
+        roughness: 0.46,
         clearcoat: 0.2,
       });
       break;
     case 'BICHO_WaterBlue':
       m = new THREE.MeshPhysicalMaterial({
         name: src.name,
-        color: 0x1c57ad,
-        metalness: 0.45,
-        roughness: 0.3,
-        clearcoat: 0.7,
-        clearcoatRoughness: 0.1,
+        color: 0x0c2a9e,
+        metalness: 0.48,
+        roughness: 0.28,
+        clearcoat: 0.9,
+        clearcoatRoughness: 0.08,
       });
       break;
     case 'BICHO_Bag':

@@ -36,6 +36,14 @@ export interface HoverPartInfo {
   y: number;
 }
 
+export type IntroPhase = 'loading' | 'assembling' | 'ready';
+
+const STEADY_EXPOSURE = 1.18;
+const INTRO_HOLD_S = 0.55;
+const INTRO_IMPLODE_S = 3.4;
+const INTRO_TOTAL_S = 4.6;
+const INTRO_UI_REVEAL_S = 2.75;
+
 const _v = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
 const _q = new THREE.Quaternion();
@@ -82,6 +90,8 @@ export class BichoScene {
   private cutaway = 0;
   private camGoal: { pos: THREE.Vector3; target: THREE.Vector3 } | null = null;
   private introT = -1;
+  private realLoaded = false;
+  private introPhase: IntroPhase = 'loading';
   private turntableSpeed = 0.12;
   private driveCamPos = new THREE.Vector3();
   private driveCamTarget = new THREE.Vector3();
@@ -92,6 +102,7 @@ export class BichoScene {
   onCallouts?: (pts: CalloutPoint[]) => void;
   onHoverPart?: (info: HoverPartInfo | null) => void;
   onRealGeometry?: (loaded: boolean) => void;
+  onIntroPhase?: (phase: IntroPhase) => void;
 
   constructor(
     private container: HTMLElement,
@@ -142,31 +153,72 @@ export class BichoScene {
     this.tex = createTextures(this.renderer.capabilities.getMaxAnisotropy());
     this.env = createStudioEnvironment(this.renderer);
     this.scene.environment = this.env;
-    this.scene.environmentIntensity = 0.92;
+    this.scene.environmentIntensity = 1.02;
 
     this.showroom = createShowroom(this.tex, this.high, w * this.renderer.getPixelRatio(), h * this.renderer.getPixelRatio());
     this.scene.add(this.showroom.group);
 
     this.world = new DriveWorld(this.tex);
     this.scene.add(this.world.group);
-    const hemi = new THREE.HemisphereLight(0xdfe6ff, 0x2a2018, 0.75);
-    const dir = new THREE.DirectionalLight(0xffffff, 1.7);
+    const hemi = new THREE.HemisphereLight(0xe6eeff, 0x3a2e22, 0.85);
+    const dir = new THREE.DirectionalLight(0xfffaf2, 1.75);
     dir.position.set(-4, 8, -3);
-    this.driveLights.add(hemi, dir, dir.target);
+    const driveRim = new THREE.DirectionalLight(0xdce8ff, 0.85);
+    driveRim.position.set(4, 4, 6);
+    this.driveLights.add(hemi, dir, dir.target, driveRim);
     this.scene.add(this.driveLights);
 
     this.model = new BichoModel(this.tex);
+    // Ocultar el placeholder procedural mientras carga bicho-v4.glb para que siempre entre directo con el modelo nuevo
+    this.model.root.visible = false;
+    this.showroom.cradles.visible = false;
     this.buildGuides();
 
     this.onResize();
     this.setMode(ui.mode, true);
-    if (!ui.introDone) this.introT = 0;
-    else this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = ui.introDone ? STEADY_EXPOSURE : 0.65;
 
     window.addEventListener('resize', this.onResize);
     this.frame = requestAnimationFrame(this.loop);
 
-    tryLoadRealGeometry(this.model).then((ok) => this.onRealGeometry?.(ok));
+    tryLoadRealGeometry(this.model).then((ok) => {
+      if (this.disposed) return;
+      this.realLoaded = true;
+      this.model.root.visible = true;
+      if (!this.ui.introDone && this.mode !== 'drive') {
+        // Arrancar en vista 100% explosionada y animar hacia implosionada (ensamblada)
+        this.explode = 1.0;
+        this.introT = 0;
+        this.renderer.toneMappingExposure = 0;
+        this.camera.position.set(5.35, 1.55, 5.55);
+        this.controls.target.set(0, this.showroom.axisY + 0.14, 0);
+        this.controls.update();
+        this.model.root.position.y = this.showroom.axisY - 0.06 + 0.15;
+        this.model.root.position.z = -BichoModel.CENTER_Z - 0.18;
+        this.model.update(this.sim, {
+          explode: 1.0,
+          cutaway: 0,
+          ghost: {},
+          jetsOn: false,
+          jetIntensity: 0,
+          muckLoad: 0,
+          dt: 1.0,
+        });
+        this.setIntroPhase('assembling');
+      } else {
+        this.introT = -1;
+        this.explode = this.mode === 'drive' ? 0 : this.ui.explode;
+        this.renderer.toneMappingExposure = STEADY_EXPOSURE;
+        this.setIntroPhase('ready');
+      }
+      this.onRealGeometry?.(ok);
+    });
+  }
+
+  private setIntroPhase(phase: IntroPhase) {
+    if (this.introPhase === phase) return;
+    this.introPhase = phase;
+    this.onIntroPhase?.(phase);
   }
 
   private onPointerMove = (e: PointerEvent) => {
@@ -277,7 +329,9 @@ export class BichoScene {
     if (ui.driveCamera !== prev.driveCamera) this.driveCamInit = false;
     if (ui.introDone && !prev.introDone) {
       this.introT = -1;
-      this.renderer.toneMappingExposure = 1.12;
+      this.explode = this.mode === 'drive' ? 0 : ui.explode;
+      this.renderer.toneMappingExposure = STEADY_EXPOSURE;
+      this.setIntroPhase('ready');
       if (this.mode === 'showroom') this.focus(ui.selected);
     }
   }
@@ -308,7 +362,7 @@ export class BichoScene {
       this.driveLights.visible = false;
       this.scene.background = new THREE.Color(0x0c1018);
       this.scene.fog = null;
-      this.scene.environmentIntensity = 0.92;
+      this.scene.environmentIntensity = 1.02;
       this.controls.enabled = true;
       this.sim.fastRings = mode === 'steering';
       if (!initial) {
@@ -393,7 +447,44 @@ export class BichoScene {
       this.sim.step(dt, { advance: false, demoSpin: ui.demoAnimations || ui.autoDemo });
     }
 
-    this.explode = THREE.MathUtils.damp(this.explode, this.mode === 'drive' ? 0 : ui.explode, 6, dt);
+    if (!this.realLoaded) {
+      this.controls.update();
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
+
+    if (this.introT >= 0) {
+      this.introT += dt;
+      const expT = THREE.MathUtils.clamp(this.introT / INTRO_HOLD_S, 0, 1);
+      const expE = 1 - Math.pow(1 - expT, 3);
+      this.renderer.toneMappingExposure = expE * STEADY_EXPOSURE;
+
+      // Mantener 100% explosionada brevemente e implosionar suavemente a 0% (ensamblada)
+      const impU = THREE.MathUtils.clamp((this.introT - INTRO_HOLD_S) / INTRO_IMPLODE_S, 0, 1);
+      const impEase = impU < 0.5 ? 4 * impU * impU * impU : 1 - Math.pow(-2 * impU + 2, 3) / 2;
+      this.explode = 1 - impEase;
+
+      const camU = THREE.MathUtils.clamp(this.introT / 4.25, 0, 1);
+      const camE = 1 - Math.pow(1 - camU, 3);
+      const aspectPad = this.camera.aspect < 1.75 ? Math.min(1.22, 1.75 / Math.max(this.camera.aspect, 0.8)) : 1;
+      const fromPos = new THREE.Vector3(5.35, 1.55, 5.55).multiplyScalar(this.portraitFactor());
+      const toPos = new THREE.Vector3(4.35, 1.02, 4.95).multiplyScalar(this.portraitFactor() * aspectPad);
+      const fromTgt = new THREE.Vector3(0, this.showroom.axisY + 0.14, 0);
+      const toTgt = new THREE.Vector3(-0.72, this.showroom.axisY - 0.02, 0.52);
+      this.camera.position.lerpVectors(fromPos, toPos, camE);
+      this.controls.target.lerpVectors(fromTgt, toTgt, camE);
+
+      if (this.introT >= INTRO_UI_REVEAL_S) this.setIntroPhase('ready');
+      if (this.introT >= INTRO_TOTAL_S) {
+        this.introT = -1;
+        this.explode = 0;
+        this.renderer.toneMappingExposure = STEADY_EXPOSURE;
+        this.setIntroPhase('ready');
+      }
+    } else {
+      this.explode = THREE.MathUtils.damp(this.explode, this.mode === 'drive' ? 0 : ui.explode, 6, dt);
+    }
+
     if (this.mode !== 'drive') {
       this.model.root.position.y = this.showroom.axisY - 0.06 + 0.15 * this.explode;
       this.model.root.position.z = -BichoModel.CENTER_Z - 0.18 * this.explode;
@@ -432,7 +523,7 @@ export class BichoScene {
       const front = this.sim.position.clone().addScaledVector(fwd, MACHINE_LENGTH);
       this.world.update(this.sim.path, this.sim.pathVersion, front, this.sim.position);
     } else {
-      const spin = !ui.selected && this.mode === 'showroom' && !this.userOrbiting && this.explode < 0.05;
+      const spin = !ui.selected && this.mode === 'showroom' && !this.userOrbiting && this.explode < 0.05 && this.introT < 0;
       const target = spin ? this.turntableSpeed : 0;
       this.showroom.turntable.userData.speed = THREE.MathUtils.damp(
         (this.showroom.turntable.userData.speed as number) ?? 0,
@@ -443,20 +534,7 @@ export class BichoScene {
       this.showroom.turntable.rotation.y += (this.showroom.turntable.userData.speed as number) * dt;
     }
 
-    if (this.introT >= 0) {
-      this.introT += dt;
-      const t = Math.min(this.introT / 3.6, 1);
-      const e = 1 - Math.pow(1 - t, 3);
-      this.renderer.toneMappingExposure = e * 1.12;
-      const from = new THREE.Vector3(6.5, 0.45, 7.0);
-      const to = new THREE.Vector3(3.55, 0.88, 4.05);
-      this.camera.position.lerpVectors(from, to, e);
-      this.controls.target.set(-1.15, this.showroom.axisY - 0.02, 0.92);
-      if (t >= 1) {
-        this.introT = -1;
-        this.renderer.toneMappingExposure = 1.12;
-      }
-    } else if (this.mode === 'drive') {
+    if (this.mode === 'drive') {
       this.driveCameraGoal(ui.driveCamera, _v2, this.driveCamTarget);
       if (!this.driveCamInit) {
         this.driveCamPos.copy(_v2);
@@ -468,7 +546,7 @@ export class BichoScene {
       this.camera.position.lerp(_v2, k);
       this.controls.target.lerp(this.driveCamTarget, k);
       this.camera.lookAt(this.controls.target);
-    } else if (this.camGoal) {
+    } else if (this.introT < 0 && this.camGoal) {
       const k = 1 - Math.exp(-3.2 * dt);
       this.camera.position.lerp(this.camGoal.pos, k);
       this.controls.target.lerp(this.camGoal.target, k);

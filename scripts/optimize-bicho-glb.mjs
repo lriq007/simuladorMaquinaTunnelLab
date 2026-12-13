@@ -16,8 +16,8 @@ import { dedup, meshopt, prune } from '@gltf-transform/functions';
 import { MeshoptEncoder } from 'meshoptimizer';
 
 const [, , inArg, outArg] = process.argv;
-const inPath = path.resolve(inArg || 'public/models/bicho-v3.glb');
-const outPath = path.resolve(outArg || 'public/models/bicho-v3.glb');
+const inPath = path.resolve(inArg || 'public/models/bicho-v4.glb');
+const outPath = path.resolve(outArg || 'public/models/bicho-v4.glb');
 
 await MeshoptEncoder.ready;
 const io = new NodeIO()

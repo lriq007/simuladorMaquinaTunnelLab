@@ -3,7 +3,7 @@ import { audio } from './audio/engine';
 import { MAX_STEER_TILT_DEG, MODULES } from './sim/machine';
 import { sim } from './sim/instance';
 import { store, useUi } from './state/store';
-import { BichoScene, type CalloutPoint, type HotspotPoint, type HoverPartInfo } from './three/BichoScene';
+import { BichoScene, type CalloutPoint, type HotspotPoint, type HoverPartInfo, type IntroPhase } from './three/BichoScene';
 import { DrivePanel } from './ui/Drive';
 import { Hotspots } from './ui/Hotspots';
 import { Intro } from './ui/Intro';
@@ -14,7 +14,7 @@ import { TopBar } from './ui/TopBar';
 const IDLE_MS = 45_000;
 const DEMO_STEP_MS = 7_000;
 
-function Stage({ onError }: { onError: () => void }) {
+function Stage({ onError, onIntroPhase }: { onError: () => void; onIntroPhase: (p: IntroPhase) => void }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const hotspotSink = useRef<((p: HotspotPoint[]) => void) | null>(null);
   const calloutSink = useRef<((p: CalloutPoint[]) => void) | null>(null);
@@ -37,14 +37,15 @@ function Stage({ onError }: { onError: () => void }) {
     scene.onCallouts = (pts) => calloutSink.current?.(pts);
     scene.onHoverPart = (info) => hoverSink.current?.(info);
     scene.onRealGeometry = (ok) => {
-      if (ok) console.info('[BICHO] Geometría real cargada desde models/bicho-v3.glb');
+      if (ok) console.info('[BICHO] Geometría real cargada desde models/bicho-v4.glb');
     };
+    scene.onIntroPhase = onIntroPhase;
     const unsub = store.subscribe(() => scene?.setUi(store.get()));
     return () => {
       unsub();
       scene?.dispose();
     };
-  }, [quality, onError]);
+  }, [quality, onError, onIntroPhase]);
 
   const register = useCallback((fn: (p: HotspotPoint[]) => void) => {
     hotspotSink.current = fn;
@@ -68,6 +69,7 @@ export default function App() {
   const mode = useUi((s) => s.mode);
   const introDone = useUi((s) => s.introDone);
   const [glError, setGlError] = useState(false);
+  const [introPhase, setIntroPhase] = useState<IntroPhase>(introDone ? 'ready' : 'loading');
   const onError = useCallback(() => setGlError(true), []);
 
   const toggleAudio = useCallback(async () => {
@@ -250,13 +252,13 @@ export default function App() {
 
   return (
     <div className="app">
-      <Stage onError={onError} />
+      <Stage onError={onError} onIntroPhase={setIntroPhase} />
       <div className="layer">
         <TopBar onToggleAudio={toggleAudio} onFullscreen={fullscreen} />
         {introDone && mode === 'showroom' && <ShowroomPanel />}
         {introDone && mode === 'drive' && <DrivePanel />}
         {introDone && mode === 'steering' && <SteeringPanel />}
-        {!introDone && <Intro />}
+        {!introDone && <Intro phase={introPhase} />}
       </div>
       {glError && (
         <div className="fallback">

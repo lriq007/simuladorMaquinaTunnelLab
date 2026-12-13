@@ -1,14 +1,32 @@
 import { useState } from 'react';
 import { HERO_STATS } from '../sim/machine';
 import { store } from '../state/store';
+import type { IntroPhase } from '../three/BichoScene';
 
-export function Intro() {
+export function Intro({ phase = 'ready' }: { phase?: IntroPhase }) {
   const [leaving, setLeaving] = useState(false);
   const logo = `${import.meta.env.BASE_URL}brand/logo-negativo.png`;
   const go = (mode: 'showroom' | 'drive') => {
     setLeaving(true);
     window.setTimeout(() => store.set({ introDone: true, mode }), 450);
   };
+
+  if (phase !== 'ready') {
+    return (
+      <div className="intro-status" role="status" aria-live="polite">
+        <span className="sq" />
+        <span className="t-label">
+          {phase === 'loading' ? 'Cargando modelo 3D B.I.C.H.O.…' : 'Ensamblando B.I.C.H.O.…'}
+        </span>
+        {phase === 'assembling' && (
+          <button type="button" className="btn sm" onClick={() => go('showroom')}>
+            Omitir
+          </button>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className={`intro${leaving ? ' out' : ''}`}>
       <div className="kicker">
