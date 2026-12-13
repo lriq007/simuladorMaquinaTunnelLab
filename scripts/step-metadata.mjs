@@ -266,54 +266,55 @@ export function pbrPropsForStepPart(meta) {
 
   // Fusion exporta (0,0,0) para texturas procedurales de acero galvanizado
   if (/Acero galvanizado/i.test(matName) && r < 0.02 && g < 0.02 && b < 0.02) {
-    return make('Acero galvanizado (aro)', [0.7, 0.73, 0.77], 0.72, 0.36);
+    return make('Acero galvanizado (aro)', [0.64, 0.67, 0.7], 0.62, 0.42);
   }
-  // Bolsa toroidal PVC 0.4 mm: conserva el gris-plata exacto del .step (Acero - Satinado) en doble cara
+  // Bolsa toroidal PVC 0.4 mm: lona PVC gris mate-satinada fiel al RGB del .step, sin brillo metálico espejo
   if (/Bolsa PVC/i.test(solid)) {
-    return make('Bolsa PVC 0.4mm', [r, g, b], 0.62, 0.36, 1.0, true);
+    return make('Bolsa PVC 0.4mm', [r, g, b], 0.06, 0.64, 1.0, true);
   }
   if (/Aluminio/i.test(matName)) {
-    return make(matName, [r, g, b], 0.8, 0.3);
+    // Aluminio cepillado industrial: atenúa ligeramente el F0 (0.96) de Fusion para evitar reflejos quemados a blanco
+    return make(matName, [r * 0.85, g * 0.86, b * 0.88], 0.76, 0.36);
   }
   if (/Acero.*Satinado/i.test(matName)) {
-    return make(matName, [r, g, b], 0.72, 0.34);
+    return make(matName, [r, g, b], 0.58, 0.42);
   }
   if (/Acero.*Rugoso/i.test(matName)) {
-    return make(matName, [r, g, b], 0.65, 0.45);
+    return make(matName, [r, g, b], 0.48, 0.56);
   }
   if (/Lat[oó]n/i.test(matName)) {
-    return make(matName, [r, g, b], 0.86, 0.24);
+    return make(matName, [r, g, b], 0.82, 0.28);
   }
   if (/Cobre/i.test(matName)) {
-    return make(matName, [r, g, b], 0.86, 0.25);
+    return make(matName, [r, g, b], 0.82, 0.28);
   }
   if (/Lona PVC/i.test(matName)) {
-    return make(matName, [r, g, b], 0.04, 0.65, 1.0, true);
+    return make(matName, [r, g, b], 0.02, 0.74, 1.0, true);
   }
   if (/Caucho/i.test(matName)) {
-    return make(matName, [r, g, b], 0.04, 0.78);
+    return make(matName, [r, g, b], 0.02, 0.82);
   }
   if (/translucido/i.test(matName)) {
-    return make(matName, [r, g, b], 0.05, 0.22, 0.38, true);
+    return make(matName, [r, g, b], 0.04, 0.28, 0.38, true);
   }
   if (/Pl[aá]stico|Superficie.*Mate/i.test(matName)) {
-    return make(matName, [r, g, b], 0.04, 0.56);
+    return make(matName, [r, g, b], 0.02, 0.6);
   }
   if (/Nil[oó]n/i.test(matName)) {
-    return make(matName, [r, g, b], 0.02, 0.46);
+    return make(matName, [r, g, b], 0.02, 0.54);
   }
   if (/Calcomania/i.test(matName)) {
-    return make(matName, [r, g, b], 0.06, 0.38);
+    return make(matName, [r, g, b], 0.04, 0.48);
   }
   if (/PCB/i.test(matName)) {
-    return make(matName, [r, g, b], 0.12, 0.36);
+    return make(matName, [r, g, b], 0.08, 0.42);
   }
   if (/Pintura.*Esmaltado|Opaque\(204/i.test(matName)) {
-    return make(matName, [r, g, b], 0.22, 0.28);
+    return make(matName, [r, g, b], 0.12, 0.38);
   }
   if (/^DIR /i.test(matName)) {
-    return make(matName, [r, g, b], 0.24, 0.4);
+    return make(matName, [r, g, b], 0.15, 0.44);
   }
 
-  return make(matName, [r, g, b], 0.4, 0.4);
+  return make(matName, [r, g, b], 0.32, 0.48);
 }

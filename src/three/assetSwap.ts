@@ -288,7 +288,7 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
         if (clonedBySrc.has(src)) return clonedBySrc.get(src)!;
         const m = src.clone();
         const std = m as THREE.MeshStandardMaterial;
-        if ('envMapIntensity' in std) std.envMapIntensity = 1.05;
+        if ('envMapIntensity' in std) std.envMapIntensity = 0.98;
         if (isCuttableShell) {
           m.clippingPlanes = cutPlanes;
           m.clipShadows = true;

@@ -1,20 +1,57 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { BRAND, type TextureSet } from './materials';
 
 /**
- * Mapa de entorno tipo estudio CAD neutro luminoso (RoomEnvironment calibrado):
- * garantiza que aceros satinados, aluminio, latón, cobre, lona terracota y pinturas esmaltadas
- * conserven exactamente el tono y brillo del archivo .step sin teñirse a gris azulado oscuro.
+ * Mapa de entorno tipo estudio CAD neutro controlado (sin paneles HDR sobreexpuestos):
+ * paredes gris-neutro equilibradas con softboxes suaves (intensidad 0.8–1.7) para que aceros,
+ * aluminio, latón, cobre y pinturas muestren volumen y color fiel al .step sin quemarse a blanco.
  */
 export function createStudioEnvironment(renderer: THREE.WebGLRenderer): THREE.Texture {
+  const s = new THREE.Scene();
+  const room = new THREE.Mesh(
+    new THREE.BoxGeometry(24, 14, 24),
+    new THREE.MeshBasicMaterial({ color: 0x707782, side: THREE.BackSide })
+  );
+  room.position.y = 4.5;
+  s.add(room);
+
+  const bounceFloor = new THREE.Mesh(
+    new THREE.PlaneGeometry(24, 24),
+    new THREE.MeshBasicMaterial({ color: 0x5c636e, side: THREE.DoubleSide })
+  );
+  bounceFloor.rotation.x = -Math.PI / 2;
+  bounceFloor.position.y = -2.4;
+  s.add(bounceFloor);
+
+  const panel = (w: number, h: number, intensity: number, pos: THREE.Vector3, look: THREE.Vector3, tint = 0xffffff) => {
+    const m = new THREE.MeshBasicMaterial({ color: tint, side: THREE.DoubleSide });
+    m.color.multiplyScalar(intensity);
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
+    p.position.copy(pos);
+    p.lookAt(look);
+    s.add(p);
+  };
+  const c = new THREE.Vector3(0, 0.5, 0);
+  // Softbox cenital amplio y suave + paneles laterales neutros (baja intensidad: nunca clipea a blanco)
+  panel(10, 4.0, 1.55, new THREE.Vector3(0, 7.8, 0), c, 0xfafaf8);
+  panel(6, 4.5, 1.4, new THREE.Vector3(9.5, 3.2, 4.0), c, 0xffffff);
+  panel(6, 4.5, 1.15, new THREE.Vector3(-9.5, 3.0, -3.0), c, 0xf4f6f8);
+  panel(7, 3.5, 1.1, new THREE.Vector3(7.5, 2.0, -6.5), c, 0xf4f6f8);
+  panel(7, 3.5, 1.1, new THREE.Vector3(-7.5, 2.0, 6.5), c, 0xf8f6f2);
+  panel(8, 2.5, 1.0, new THREE.Vector3(0, 3.0, -10.0), c, 0xf0f2f5);
+  panel(7, 2.4, 1.05, new THREE.Vector3(2.5, 1.6, 9.8), c, 0xf8f6f2);
+
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const room = new RoomEnvironment();
-  const tex = pmrem.fromScene(room, 0.04).texture;
-  room.dispose();
+  const tex = pmrem.fromScene(s, 0.04).texture;
   pmrem.dispose();
+  s.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (m.isMesh) {
+      m.geometry.dispose();
+      (m.material as THREE.Material).dispose();
+    }
+  });
   return tex;
 }
 
@@ -31,7 +68,6 @@ export interface Showroom {
 }
 
 export function createShowroom(tex: TextureSet, highQuality: boolean, w: number, h: number): Showroom {
-  RectAreaLightUniformsLib.init();
   const group = new THREE.Group();
   group.name = 'showroom';
   const disposables: { dispose(): void }[] = [];
@@ -88,7 +124,7 @@ export function createShowroom(tex: TextureSet, highQuality: boolean, w: number,
   const deck = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.84, 0.06, 128), deckMat);
   deck.position.y = 0.03;
   turntable.add(deck);
-  const edgeMat = new THREE.MeshStandardMaterial({ color: 0xe6e8ee, metalness: 1, roughness: 0.08 });
+  const edgeMat = new THREE.MeshStandardMaterial({ color: 0x8e95a3, metalness: 0.7, roughness: 0.34 });
   const edge = new THREE.Mesh(new THREE.TorusGeometry(1.82, 0.008, 8, 160), edgeMat);
   edge.rotation.x = Math.PI / 2;
   edge.position.y = 0.06;
@@ -109,7 +145,7 @@ export function createShowroom(tex: TextureSet, highQuality: boolean, w: number,
   const cradles = new THREE.Group();
   cradles.name = 'cradles';
   display.add(cradles);
-  const cradleMat = new THREE.MeshPhysicalMaterial({ color: 0x1f2430, metalness: 0.85, roughness: 0.28, clearcoat: 0.5 });
+  const cradleMat = new THREE.MeshPhysicalMaterial({ color: 0x2d3444, metalness: 0.78, roughness: 0.34, clearcoat: 0.35 });
   const padMat = new THREE.MeshStandardMaterial({ color: BRAND.orange, roughness: 0.5 });
   for (const z of [-0.55, 0.75]) {
     const shape = new THREE.Shape();
@@ -141,24 +177,18 @@ export function createShowroom(tex: TextureSet, highQuality: boolean, w: number,
   display.add(shadow);
   disposables.push(shadowMat, shadow.geometry);
 
-  // Iluminación de estudio CAD neutra y fiel a los colores del .step (sin dominantes azules ni zonas oscuras)
+  // Iluminación de estudio CAD neutra de 3 puntos (volumen nítido, plata satinada y colores vivos fieles al .step, cero brillos quemados)
   const lights: THREE.Light[] = [];
-  const hemi = new THREE.HemisphereLight(0xffffff, 0x626b7a, 0.8);
-  const key = new THREE.RectAreaLight(0xffffff, 1.8, 4.5, 0.7);
-  key.position.set(0, 3.4, 1.4);
-  key.lookAt(0, 0.4, 0);
-  const side = new THREE.RectAreaLight(0xffffff, 1.5, 0.6, 3.0);
-  side.position.set(3.4, 1.4, 1.5);
-  side.lookAt(0, 0.45, 0);
-  const keyDir = new THREE.DirectionalLight(0xffffff, 1.35);
-  keyDir.position.set(5.0, 6.0, 5.0);
-  const fillDir = new THREE.DirectionalLight(0xf2f5ff, 0.8);
-  fillDir.position.set(-5.0, 3.0, 2.0);
-  const rim = new THREE.DirectionalLight(0xffffff, 0.65);
-  rim.position.set(-2.0, 4.0, -6.0);
-  const underFill = new THREE.DirectionalLight(0xd8e0ee, 0.45);
-  underFill.position.set(2.0, -3.0, 2.0);
-  lights.push(hemi, key, side, keyDir, fillDir, rim, underFill);
+  const hemi = new THREE.HemisphereLight(0xf6f7fa, 0x565d6a, 0.62);
+  const keyDir = new THREE.DirectionalLight(0xffffff, 1.08);
+  keyDir.position.set(4.5, 5.2, 5.5);
+  const fillDir = new THREE.DirectionalLight(0xf4f6fa, 0.72);
+  fillDir.position.set(-4.5, 2.8, 5.0);
+  const rim = new THREE.DirectionalLight(0xf8f5f0, 0.48);
+  rim.position.set(-2.5, 3.5, -5.5);
+  const underFill = new THREE.DirectionalLight(0xd0d6e0, 0.4);
+  underFill.position.set(2.0, -2.5, 2.5);
+  lights.push(hemi, keyDir, fillDir, rim, underFill);
   group.add(...lights);
 
   return {

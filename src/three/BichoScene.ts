@@ -1,9 +1,5 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import type { CalloutSpec, ModuleId } from '../sim/machine';
 import { EXPLODED_CALLOUTS, MODULES } from '../sim/machine';
 import { MACHINE_LENGTH, type Simulation } from '../sim/physics';
@@ -58,8 +54,6 @@ export class BichoScene {
   private scene = new THREE.Scene();
   private camera: THREE.PerspectiveCamera;
   private controls: OrbitControls;
-  private composer?: EffectComposer;
-  private bloom?: UnrealBloomPass;
   private tex: TextureSet;
   private env: THREE.Texture;
   private showroom: Showroom;
@@ -112,7 +106,7 @@ export class BichoScene {
     this.renderer.setPixelRatio(this.high ? Math.min(window.devicePixelRatio, 2) : Math.min(window.devicePixelRatio, 1.5));
     this.renderer.setSize(container.clientWidth, container.clientHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 0;
     this.renderer.localClippingEnabled = true;
     this.renderer.domElement.style.display = 'block';
@@ -148,7 +142,7 @@ export class BichoScene {
     this.tex = createTextures(this.renderer.capabilities.getMaxAnisotropy());
     this.env = createStudioEnvironment(this.renderer);
     this.scene.environment = this.env;
-    this.scene.environmentIntensity = 0.88;
+    this.scene.environmentIntensity = 0.92;
 
     this.showroom = createShowroom(this.tex, this.high, w * this.renderer.getPixelRatio(), h * this.renderer.getPixelRatio());
     this.scene.add(this.showroom.group);
@@ -164,21 +158,10 @@ export class BichoScene {
     this.model = new BichoModel(this.tex);
     this.buildGuides();
 
-    if (this.high) {
-      const rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: 4 });
-      this.composer = new EffectComposer(this.renderer, rt);
-      this.composer.setPixelRatio(this.renderer.getPixelRatio());
-      this.composer.setSize(w, h);
-      this.composer.addPass(new RenderPass(this.scene, this.camera));
-      this.bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.14, 0.35, 0.96);
-      this.composer.addPass(this.bloom);
-      this.composer.addPass(new OutputPass());
-    }
-
     this.onResize();
     this.setMode(ui.mode, true);
     if (!ui.introDone) this.introT = 0;
-    else this.renderer.toneMappingExposure = 0.98;
+    else this.renderer.toneMappingExposure = 1.12;
 
     window.addEventListener('resize', this.onResize);
     this.frame = requestAnimationFrame(this.loop);
@@ -291,7 +274,7 @@ export class BichoScene {
     if (ui.driveCamera !== prev.driveCamera) this.driveCamInit = false;
     if (ui.introDone && !prev.introDone) {
       this.introT = -1;
-      this.renderer.toneMappingExposure = 0.98;
+      this.renderer.toneMappingExposure = 1.12;
       if (this.mode === 'showroom') this.focus(ui.selected);
     }
   }
@@ -322,7 +305,7 @@ export class BichoScene {
       this.driveLights.visible = false;
       this.scene.background = new THREE.Color(0x0c1018);
       this.scene.fog = null;
-      this.scene.environmentIntensity = 0.88;
+      this.scene.environmentIntensity = 0.92;
       this.controls.enabled = true;
       this.sim.fastRings = mode === 'steering';
       if (!initial) {
@@ -351,8 +334,8 @@ export class BichoScene {
     const local = display.worldToLocal(a.clone());
     local.y = this.showroom.axisY - 0.06;
     local.z += FOCUS[id].dz;
-    const f: [number, number, number] = steering ? [3.2, 0.58, 0.85] : FOCUS[id].offset;
-    if (steering) local.z += 0.48;
+    const f: [number, number, number] = steering ? [3.55, 0.62, 1.1] : FOCUS[id].offset;
+    if (steering) local.z += 0.58;
     const camLocal = local.clone().add(new THREE.Vector3(f[0], f[1], f[2]).multiplyScalar(this.portraitFactor()));
     this.camGoal = {
       pos: display.localToWorld(camLocal),
@@ -459,14 +442,14 @@ export class BichoScene {
       this.introT += dt;
       const t = Math.min(this.introT / 3.6, 1);
       const e = 1 - Math.pow(1 - t, 3);
-      this.renderer.toneMappingExposure = e * 0.98;
+      this.renderer.toneMappingExposure = e * 1.12;
       const from = new THREE.Vector3(6.5, 0.45, 7.0);
       const to = new THREE.Vector3(2.2, 0.62, 2.6);
       this.camera.position.lerpVectors(from, to, e);
       this.controls.target.set(-0.42, this.showroom.axisY + 0.05, 0.36);
       if (t >= 1) {
         this.introT = -1;
-        this.renderer.toneMappingExposure = 0.98;
+        this.renderer.toneMappingExposure = 1.12;
       }
     } else if (this.mode === 'drive') {
       this.driveCameraGoal(ui.driveCamera, _v2, this.driveCamTarget);
@@ -493,8 +476,7 @@ export class BichoScene {
     this.emitCallouts();
     this.updateHover(now);
 
-    if (this.composer) this.composer.render(dt);
-    else this.renderer.render(this.scene, this.camera);
+    this.renderer.render(this.scene, this.camera);
   };
 
   private updateHover(now: number) {
@@ -647,8 +629,6 @@ export class BichoScene {
     this.camera.fov = w / h < 0.8 ? 48 : 34;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
-    this.composer?.setSize(w, h);
-    this.bloom?.setSize(w, h);
     this.showroom.setSize(w * this.renderer.getPixelRatio(), h * this.renderer.getPixelRatio());
   };
 
@@ -674,7 +654,6 @@ export class BichoScene {
     this.showroom.dispose();
     this.tex.dispose();
     this.env.dispose();
-    this.composer?.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
   }
