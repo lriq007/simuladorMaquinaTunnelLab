@@ -65,14 +65,15 @@ function Theory({ alpha, onClose }: { alpha: number; onClose: () => void }) {
         </div>
         <div className="panel-body">
           <p>
-            Entre la propulsión y el cabezal está el módulo Director, con su apoyo trasero de 60 rodillos UHMW y una junta articulada con dos servomotores SEW CMP (M1 y M2)
-            sobre rodamientos de 66 bolas (corona Z76 / piñón Z14 m4) y una brida oblicua cortada a {fmt(alpha, 0)}°.
+            Inspirado en la tobera vectorial del avión F-35, el Director articula el frente hasta {fmt(alpha, 0)}° en cualquier dirección
+            mediante 2 cuñas giratorias —Cuña 1 (naranjo) y Cuña 2 (aluminio)— sobre rodamientos de 66 bolas (corona Z76 / piñón Z14)
+            y apoyo trasero con reductor de fricción de 60 rodillos UHMW.
           </p>
           <div className="eq">{`β = acos(cos²${fmt(alpha, 0)}° + sen²${fmt(alpha, 0)}° · cos ψ)      (ψ = 180° − φ)
-Operación ≤ 1,7° · Maniobra ≤ 5° · Máximo = ${MAX_STEER_TILT_DEG}°`}</div>
+Operación ≤ 1,7° · Maniobra ≥ 5° · Máximo = ${MAX_STEER_TILT_DEG}°`}</div>
           <p>
-            M1 orienta el plano de inclinación y M2 gira la brida oblicua delantera. El cabezal va apernado directamente a la brida delantera
-            y rueda con ella (sin cardán ni 3.er rodamiento). Por el centro pasan el slurry de 2", el agua Ø25 y el lazo del cable de M2.
+            Las dos cuñas pueden girar separadas o combinadas según la curva deseada. Por su centro libre de ≈18 cm pasan la manguera
+            de slurry 2", el agua Ø25 y los cables sin torcerse ni cortarse gracias al ángulo acotado de ≤10°.
           </p>
           <div className="eq">{`R = L / (2 · sin(β/2))      L ≈ 2,3 m (tramo rígido en Ensamble 2)
 β = ${MAX_STEER_TILT_DEG}°  →  R ≈ ${fmt(R, 1)} m`}</div>
@@ -152,10 +153,10 @@ export function SteeringPanel() {
           </div>
           <div className="legend">
             <span>
-              <i style={{ background: '#2563eb' }} /> Tramo M1 (azul)
+              <i style={{ background: '#EF8B01' }} /> Cuña 1 (naranjo)
             </span>
             <span>
-              <i style={{ background: '#ef8b01' }} /> Tramo M2 (naranjo)
+              <i style={{ background: '#B3B6BF' }} /> Cuña 2 (aluminio)
             </span>
             <span>
               <i style={{ background: '#FFFFFF' }} /> Resultante
@@ -231,7 +232,7 @@ export function SteeringPanel() {
           </div>
         </div>
       </aside>
-      <div className="hint">Azul: tramo M1 · naranjo: tramo M2 · flecha naranja: hacia dónde apunta el frente</div>
+      <div className="hint">Naranjo: Cuña 1 (M1) · aluminio: Cuña 2 (M2) · flecha naranja: hacia dónde apunta el frente</div>
       {theoryOpen && <Theory alpha={a} onClose={() => store.set({ theoryOpen: false })} />}
     </>
   );

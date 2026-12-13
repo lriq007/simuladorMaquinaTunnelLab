@@ -109,6 +109,7 @@ export function createShowroom(tex: TextureSet, highQuality: boolean, w: number,
     const veil = new THREE.Mesh(new THREE.CircleGeometry(14, 64), veilMat);
     veil.rotation.x = -Math.PI / 2;
     veil.position.y = 0.002;
+    veil.renderOrder = -2;
     group.add(veil);
     disposables.push(alpha, veilMat, veil.geometry);
   }
@@ -174,6 +175,7 @@ export function createShowroom(tex: TextureSet, highQuality: boolean, w: number,
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 3.6), shadowMat);
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.062;
+  shadow.renderOrder = -1;
   display.add(shadow);
   disposables.push(shadowMat, shadow.geometry);
 

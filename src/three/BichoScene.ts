@@ -449,9 +449,9 @@ export class BichoScene {
       const e = 1 - Math.pow(1 - t, 3);
       this.renderer.toneMappingExposure = e * 1.12;
       const from = new THREE.Vector3(6.5, 0.45, 7.0);
-      const to = new THREE.Vector3(2.2, 0.62, 2.6);
+      const to = new THREE.Vector3(3.55, 0.88, 4.05);
       this.camera.position.lerpVectors(from, to, e);
-      this.controls.target.set(-0.42, this.showroom.axisY + 0.05, 0.36);
+      this.controls.target.set(-1.15, this.showroom.axisY - 0.02, 0.92);
       if (t >= 1) {
         this.introT = -1;
         this.renderer.toneMappingExposure = 1.12;

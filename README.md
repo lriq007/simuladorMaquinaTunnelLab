@@ -42,8 +42,8 @@ Todas las constantes están agrupadas en `K` y `LIMITS`, para ajustarlas cuando 
 ## Geometría real desde STEP (`Ensamble 2 Copy.step`)
 
 Este simulador carga la geometría real en alta definición (sin simplificación destructiva, 1,7 M de triángulos comprimidos con Meshopt) directamente desde `Ensamble 2 Copy.step` en 32 grupos semánticos con la paleta oficial B.I.C.H.O. (azul principal, naranjo secundario y detalles en negro/gris):
-- `public/models/bicho-v2.glb`
-- `public/models/bicho-v2.config.json`
+- `public/models/bicho-v3.glb`
+- `public/models/bicho-v3.config.json`
 
 Al expandir la **Vista explosionada**, la bolsa toroidal y todas las carcasas exteriores de lata 0,8 mm de cada módulo (`Cabezal`, `Director`, `Propulsión` y `Caja de motores trasera`) desaparecen por completo para revelar con detalle el interior de la máquina (con el disco frontal separado sin desplazar la corona Z64 a través del mamparo y la tapa trasera CT6 abierta para ver los 3 motores SEW), junto con etiquetas interactivas e inspección al pasar el cursor. El apoyo delantero de 60 rodillos UHMW forma parte integrada del módulo **Director**.
 

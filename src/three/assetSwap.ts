@@ -3,13 +3,13 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { LAYOUT, OBLIQUE_JOINT_DEG, type ModuleId } from '../sim/machine';
 import type { BichoModel } from './BichoModel';
-import type { MatKind } from './materials';
+import { BRAND, type MatKind } from './materials';
 
 /**
  * Reemplazo por la geometría real del archivo .step (Fusion 360 → STEP → GLB).
  *
- * public/models/bicho-v2.glb          geometría en alta resolución con paleta B.I.C.H.O.
- * public/models/bicho-v2.config.json  transformación y mapeo de componentes → piezas animadas
+ * public/models/bicho-v3.glb          geometría en alta resolución (2.207 cuerpos STEP)
+ * public/models/bicho-v3.config.json  transformación y mapeo de componentes → piezas animadas
  */
 type Target =
   | 'cabezal'
@@ -102,25 +102,25 @@ const MODULE_OF: Record<Target, ModuleId> = {
 
 /** Etiquetas descriptivas mostradas al pasar el cursor sobre cada pieza 3D. */
 const PART_LABEL_OF: Record<Target, string> = {
-  cabezal: 'Cabezal · Disco Ø500 azul, 12 rastras naranjas, cola de pez y 4 paletas',
-  'cabezal-eje': 'Cabezal · Eje 4140 D50 azul y corona Z64 grafito',
-  'cabezal-interior': 'Cabezal · 2× Servos SEW naranjos, manifold de agua azul y nodo Arduino + IMU',
-  'cabezal-casing': 'Cabezal · Carcasa exterior azul marino lata 0,8 mm y marcas LIFT/FORK',
-  'direccion-base': 'Director · Base fija azul marino, servo M1 naranjo, 60 rodillos UHMW y 3× SEW L',
-  'direccion-base-casing': 'Director · Carcasa exterior base azul marino y collar delantero azul',
-  cuna1: 'Director · Tramo giratorio M1 azul, corona Z76, 66 bolas y servo M2 naranjo',
-  'cuna1-casing': 'Director · Carcasa exterior tramo M1 azul y marcas FORK',
-  cuna2: 'Director · Brida oblicua delantera M2 naranja (10°) y 66 bolas',
-  'cuna2-casing': 'Director · Carcasa exterior tramo M2 naranja y marcas LIFT',
-  propulsor: 'Propulsión · Tubo central alu Ø172 gris, rueda Z100 bronce-naranjo y 5 piñones azules Z15',
-  'propulsor-casing': 'Propulsión · 5 franjas de carcasa azul marino lata 0,8 mm y tapas grafito',
-  'propulsor-trasero': 'Propulsión · Caja trasera gris con 3 motores SEW L naranjos y placa CT1',
-  'propulsor-trasero-tapa': 'Propulsión · Placa trasera CT6 azul marino y 4 escuadras CT10 al casing',
-  'propulsor-trasero-casing': 'Propulsión · Carcasa exterior azul marino lata 0,8 mm caja trasera de motores',
-  orugas: 'Propulsión · Casete de oruga desmontable (banda negra + bastidor azul + detalles naranjos)',
-  bolsa: 'Propulsión · Bolsa toroidal de lona PVC azul marino 0,4 mm',
-  casing: 'Casing plegable · Módulo desplegable con aros acero gris, lona naranja y pasadores bronce',
-  muck: 'Extracción · Tubería de agua Ø25 azul y línea de extracción slurry 2" grafito',
+  cabezal: 'Cabezal · Disco Ø500 negro anodizado, 12 rastras naranjas y cola de pez',
+  'cabezal-eje': 'Cabezal · Eje central cromado y corona m4 Z64 de bronce',
+  'cabezal-interior': 'Cabezal · 2× Motores SEW naranjos, ducha de agua (6 inyectores), triturador y nodo IMU',
+  'cabezal-casing': 'Cabezal · Carcasa azul marino metalizada, cápsula de barro y aro labio cromado',
+  'direccion-base': 'Director · Base fija azul marino, servo M1, reductor de fricción (60 rodillos UHMW) y 3× SEW L',
+  'direccion-base-casing': 'Director · Carcasa base azul marino y collar gunmetal',
+  cuna1: 'Director · Cuña 1 naranjo metálico (M1), corona Z76 cobre, 66 bolas y servo M2',
+  'cuna1-casing': 'Director · Carcasa exterior Cuña 1 naranjo metálico',
+  cuna2: 'Director · Cuña 2 aluminio cepillado (M2, brida oblicua 10°), corona Z76 y 66 bolas',
+  'cuna2-casing': 'Director · Carcasa exterior Cuña 2 aluminio cepillado',
+  propulsor: 'Propulsión · Tubo central Ø172 aluminio, discos 3 mm, perfiles huecos, rueda Z100 cobre y piñones Z15',
+  'propulsor-casing': 'Propulsión · Carcasa acero cepillado (visible bajo la bolsa ámbar) y tapas de engranajes',
+  'propulsor-trasero': 'Propulsión · Caja trasera con 3 motores SEW L en pares y cajas angulares',
+  'propulsor-trasero-tapa': 'Propulsión · Placa trasera CT6 azul marino y 4 escuadras en L (CT10) al casing',
+  'propulsor-trasero-casing': 'Propulsión · Carcasa exterior azul marino caja trasera de motores',
+  orugas: 'Propulsión · Oruga desmontable en estrella (banda caucho negro + bastidor anodizado)',
+  bolsa: 'Propulsión · Bolsa toroidal ámbar translúcida (empuja contra el túnel y el reductor de fricción)',
+  casing: 'Casing plegable · Módulo tipo obturador de cámara (geotela azul/naranjo + aros acero + pasadores)',
+  muck: 'Extracción · Línea de agua Ø25 y manguera slurry 2" para bomba de diafragma sin hélice',
   fijo: 'Estructura fija',
 };
 
@@ -147,8 +147,198 @@ function matchTarget(name: string, map: Record<string, Target> | undefined): Tar
   return null;
 }
 
-const MODEL_FILE = 'bicho-v2.glb';
-const CONFIG_FILE = 'bicho-v2.config.json';
+const MODEL_FILE = 'bicho-v3.glb';
+const CONFIG_FILE = 'bicho-v3.config.json';
+
+/**
+ * Eleva cada material semántico "BICHO_*" del GLB a MeshPhysicalMaterial
+ * con los mismos acabados de materials.ts / asiTieneQueSer.png (clearcoat,
+ * aluminio cepillado, caucho con sheen, bolsa ámbar translúcida).
+ */
+function upgradeBichoMaterial(
+  src: THREE.Material,
+  model: BichoModel,
+  isCuttableShell: boolean,
+  target: Target
+): THREE.Material {
+  const cutPlanes = model.factory.getCutPlanes();
+  const key = src.name.replace(/\s*\[.*\]$/, '');
+  const isBag = key === 'BICHO_Bag' || target === 'bolsa';
+
+  let m: THREE.Material;
+  switch (key) {
+    case 'BICHO_Navy':
+      m = new THREE.MeshPhysicalMaterial({
+        name: src.name,
+        color: BRAND.navyBright,
+        metalness: 0.55,
+        roughness: 0.32,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.04,
+      });
+      break;
+    case 'BICHO_NavyFabric':
+      m = new THREE.MeshPhysicalMaterial({
+        name: src.name,
+        color: 0x091857,
+        metalness: 0.1,
+        roughness: 0.62,
+        sheen: 0.35,
+        sheenColor: new THREE.Color(0x1f358a),
+      });
+      break;
+    case 'BICHO_Orange':
+      m = new THREE.MeshPhysicalMaterial({
+        name: src.name,
+        color: BRAND.orange,
+        metalness: 0.35,
+        roughness: 0.3,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.05,
+      });
+      break;
+    case 'BICHO_BlackAnodized':
+      m = new THREE.MeshPhysicalMaterial({
+        name: src.name,
+        color: 0x101114,
+        metalness: 0.6,
+        roughness: 0.42,
+        clearcoat: 0.6,
+        clearcoatRoughness: 0.25,
+      });
+      break;
+    case 'BICHO_Rubber':
+      m = new THREE.MeshPhysicalMaterial({
+        name: src.name,
+        color: 0x15161a,
+        metalness: 0,
+        roughness: 0.62,
+        sheen: 0.4,
+        sheenColor: new THREE.Color(0x30333d),
+      });
+      break;
+    case 'BICHO_Gunmetal':
+      m = new THREE.MeshPhysicalMaterial({
+        name: src.name,
+        color: 0x2b2f3a,
+        metalness: 0.9,
+        roughness: 0.3,
+        clearcoat: 0.4,
+        clearcoatRoughness: 0.2,
+      });
+      break;
+    case 'BICHO_SteelCan':
+      m = new THREE.MeshPhysicalMaterial({
+        name: src.name,
+        color: 0xa2a8b5,
+        metalness: 0.86,
+        roughness: 0.34,
+        clearcoat: 0.3,
+        clearcoatRoughness: 0.18,
+      });
+      break;
+    case 'BICHO_Aluminum':
+      m = new THREE.MeshPhysicalMaterial({
+        name: src.name,
+        color: 0xbec3ce,
+        metalness: 0.86,
+        roughness: 0.34,
+        clearcoat: 0.22,
+        clearcoatRoughness: 0.24,
+      });
+      break;
+    case 'BICHO_Chrome':
+      m = new THREE.MeshStandardMaterial({
+        name: src.name,
+        color: 0xe6e8f0,
+        metalness: 0.98,
+        roughness: 0.12,
+      });
+      break;
+    case 'BICHO_Copper':
+      m = new THREE.MeshStandardMaterial({
+        name: src.name,
+        color: 0xb87333,
+        metalness: 0.95,
+        roughness: 0.28,
+      });
+      break;
+    case 'BICHO_UHMW':
+      m = new THREE.MeshPhysicalMaterial({
+        name: src.name,
+        color: 0xb8bdc7,
+        metalness: 0.04,
+        roughness: 0.48,
+        clearcoat: 0.2,
+      });
+      break;
+    case 'BICHO_WaterBlue':
+      m = new THREE.MeshPhysicalMaterial({
+        name: src.name,
+        color: 0x1c57ad,
+        metalness: 0.45,
+        roughness: 0.3,
+        clearcoat: 0.7,
+        clearcoatRoughness: 0.1,
+      });
+      break;
+    case 'BICHO_Bag':
+      m = new THREE.MeshPhysicalMaterial({
+        name: src.name,
+        color: BRAND.orangeLight,
+        metalness: 0.04,
+        roughness: 0.26,
+        clearcoat: 0.85,
+        clearcoatRoughness: 0.08,
+        transparent: true,
+        opacity: 0.38,
+        depthWrite: false,
+        side: THREE.FrontSide,
+      });
+      break;
+    case 'BICHO_Glass':
+      m = new THREE.MeshPhysicalMaterial({
+        name: src.name,
+        color: 0x454d5e,
+        metalness: 0,
+        roughness: 0.15,
+        clearcoat: 0.8,
+        transparent: true,
+        opacity: 0.34,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      break;
+    default:
+      m = src.clone();
+      break;
+  }
+
+  const std = m as THREE.MeshStandardMaterial;
+  if ('envMapIntensity' in std) std.envMapIntensity = 1.05;
+  if (isCuttableShell) {
+    m.clippingPlanes = cutPlanes;
+    m.clipShadows = true;
+    if (!isBag) m.side = THREE.DoubleSide;
+  }
+  // Evitar z-fighting entre la geotela de espesor cero y los aros metálicos del casing trasero
+  if (target === 'casing' && (key === 'BICHO_NavyFabric' || key === 'BICHO_Orange')) {
+    m.polygonOffset = true;
+    m.polygonOffsetFactor = 1.5;
+    m.polygonOffsetUnits = 1.5;
+  }
+  const baseTransparent = m.transparent || m.opacity < 0.99;
+  if (baseTransparent) {
+    m.transparent = true;
+    m.depthWrite = false;
+  }
+  m.userData.baseOpacity = m.opacity;
+  m.userData.baseTransparent = baseTransparent;
+  m.userData.ghostAmount = 0;
+  m.userData.casingAlpha = 1;
+  model.trackOwnedMaterial(m);
+  return m;
+}
 
 export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
   const base = `${import.meta.env.BASE_URL}models/`;
@@ -241,7 +431,6 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
 
   // Ángulos exactos de las 5 estaciones de orugas en Ensamble 2 Copy.step (upright: 90° arriba)
   const STATION_DEG = [90, 162, 234, 306, 18];
-  const cutPlanes = model.factory.getCutPlanes();
   const replaced = new Set<Target>();
 
   for (const [node, t] of assignments) {
@@ -289,31 +478,8 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
       const clonedBySrc = new Map<THREE.Material, THREE.Material>();
       const cloneMat = (src: THREE.Material): THREE.Material => {
         if (clonedBySrc.has(src)) return clonedBySrc.get(src)!;
-        const m = src.clone();
-        const std = m as THREE.MeshStandardMaterial;
-        if ('envMapIntensity' in std) std.envMapIntensity = 0.98;
-        if (isCuttableShell) {
-          m.clippingPlanes = cutPlanes;
-          m.clipShadows = true;
-          m.side = THREE.DoubleSide;
-        }
-        // Evitar z-fighting entre la lona PVC terracota de espesor cero y los aros galvanizados del casing trasero
-        if (t === 'casing' && /Lona PVC/i.test(m.name)) {
-          m.polygonOffset = true;
-          m.polygonOffsetFactor = 1.5;
-          m.polygonOffsetUnits = 1.5;
-        }
-        const baseTransparent = m.transparent || m.opacity < 0.99;
-        if (baseTransparent) {
-          m.transparent = true;
-          m.depthWrite = false;
-        }
-        m.userData.baseOpacity = m.opacity;
-        m.userData.baseTransparent = baseTransparent;
-        m.userData.ghostAmount = 0;
-        m.userData.casingAlpha = 1;
+        const m = upgradeBichoMaterial(src, model, isCuttableShell, t);
         clonedBySrc.set(src, m);
-        model.trackOwnedMaterial(m);
         return m;
       };
 
@@ -330,7 +496,7 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
         const firstMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
         if (firstMat?.userData.baseTransparent) {
           mesh.castShadow = false;
-          mesh.renderOrder = 2;
+          mesh.renderOrder = t === 'bolsa' ? 6 : 2;
         }
       });
     } else {

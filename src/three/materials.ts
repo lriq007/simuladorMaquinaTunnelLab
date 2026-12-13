@@ -321,6 +321,10 @@ export class MaterialFactory {
     return this.cutPlanes;
   }
 
+  getTextures(): TextureSet {
+    return this.tex;
+  }
+
   dispose() {
     this.created.forEach((m) => m.dispose());
   }
@@ -366,9 +370,10 @@ export function setCasingFade(group: THREE.Object3D, alpha: number, transparentR
   group.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
-    mesh.castShadow = clamped > 0.82;
-    mesh.renderOrder = fading ? transparentRenderOrder : 0;
     const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    const isBaseT = mats.some((m) => Boolean(m.userData.baseTransparent));
+    mesh.castShadow = !isBaseT && clamped > 0.82;
+    mesh.renderOrder = fading || isBaseT ? transparentRenderOrder : 0;
     for (const m of mats) {
       m.userData.casingAlpha = clamped;
       applyMaterialVisibility(m);
