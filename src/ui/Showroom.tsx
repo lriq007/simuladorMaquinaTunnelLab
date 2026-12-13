@@ -70,12 +70,13 @@ export function ShowroomPanel() {
   const cutaway = useUi((s) => s.cutaway);
   const demo = useUi((s) => s.demoAnimations);
   const autoDemo = useUi((s) => s.autoDemo);
+  const showLabels = useUi((s) => s.showLabels);
 
   return (
     <>
       <nav className="modlist panel" aria-label="Módulos">
         <div className="panel-head">
-          <span className="t-label">Módulos · adelante → atrás</span>
+          <span className="t-label">Módulos · frente → cola</span>
         </div>
         <ol>
           {MODULES.map((m) => (
@@ -141,11 +142,12 @@ export function ShowroomPanel() {
         />
         <span className="sep" />
         <Toggle label="Corte" on={cutaway} onChange={(v) => store.set({ cutaway: v, autoDemo: false })} title="Corta carcasas exteriores y bolsa (C)" />
+        <Toggle label="Etiquetas" on={showLabels} onChange={(v) => store.set({ showLabels: v })} title="Muestra los nombres de las piezas al expandir" />
         <Toggle label="En marcha" on={demo} onChange={(v) => store.set({ demoAnimations: v })} title="Cabezal, orugas y dirección en movimiento" />
         <Toggle label="Recorrido" on={autoDemo} onChange={(v) => store.set({ autoDemo: v, selected: v ? store.get().selected : null })} title="Recorrido automático para el stand" />
       </div>
 
-      <div className="hint">Arrastre para girar · rueda para acercar · toque un cuadrado para ver el módulo</div>
+      <div className="hint">Arrastre para girar · rueda para acercar · pase el cursor sobre una pieza para identificarla</div>
     </>
   );
 }

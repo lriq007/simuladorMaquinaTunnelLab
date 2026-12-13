@@ -1,21 +1,16 @@
 #!/usr/bin/env node
 /**
- * STEP (Fusion 360) → GLB intermedio fiel para el simulador.
+ * STEP (Fusion 360) → GLB intermedio de alta resolución y fidelidad para el simulador.
  *
  * Uso:
  *   npm run step:glb -- "ruta/Ensamble.step" [carpeta-salida]
- *
- * Genera en public/models/ (por defecto):
- *   bicho.glb            geometría en metros, con árbol completo, materiales reales del STEP
- *                        y metadatos exactos por cuerpo (stepPath, prod, solid, matName).
- *   bicho.config.json    transformación sugerida y mapeo componente → pieza animada (no sobrescribe).
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { Document, NodeIO } from '@gltf-transform/core';
 import * as THREE from 'three';
-import { parseStepMetadata, pbrPropsForStepMaterial } from './step-metadata.mjs';
+import { parseStepMetadata, pbrPropsForStepPart } from './step-metadata.mjs';
 
 const require = createRequire(import.meta.url);
 const occtimportjs = require('occt-import-js');
@@ -37,40 +32,36 @@ const occt = await occtimportjs();
 const result = occt.ReadStepFile(new Uint8Array(rawBytes), {
   linearUnit: 'meter',
   linearDeflectionType: 'bounding_box_ratio',
-  linearDeflection: 0.0008,
-  angularDeflection: 0.35,
+  linearDeflection: 0.0005,
+  angularDeflection: 0.25,
 });
 if (!result.success) {
   console.error('No se pudo leer el STEP.');
   process.exit(1);
 }
-console.log(`  ${result.meshes.length} cuerpos teselados por OCCT`);
+console.log(`  ${result.meshes.length} cuerpos teselados en alta definición por OCCT`);
 const metaAligned = stepMeta.length === result.meshes.length;
 if (!metaAligned) {
   console.warn(`  Aviso: metadatos STEP (${stepMeta.length}) != mallas OCCT (${result.meshes.length}); usando solo datos OCCT.`);
 }
 
-// ---------------------------------------------------------------- documento glTF
 const doc = new Document();
 const buffer = doc.createBuffer();
 const scene = doc.createScene('BICHO');
 const materials = new Map();
 
 const matFor = (meta, fallbackColor) => {
-  const matName = meta?.mat?.name || (fallbackColor ? fallbackColor.map((c) => c.toFixed(3)).join(',') : 'Default');
-  const solidName = meta?.solid || '';
-  const key = /Bolsa PVC/i.test(solidName) ? 'Bolsa PVC 0.4mm' : matName;
-  if (!materials.has(key)) {
-    const props = meta?.mat
-      ? pbrPropsForStepMaterial(meta.mat.name, meta.mat.rgb, solidName)
-      : {
-          name: key,
-          baseColorFactor: fallbackColor ? [fallbackColor[0], fallbackColor[1], fallbackColor[2], 1] : [0.35, 0.35, 0.35, 1],
-          metallicFactor: 0.6,
-          roughnessFactor: 0.4,
-          alphaMode: 'OPAQUE',
-          doubleSided: false,
-        };
+  const props = meta
+    ? pbrPropsForStepPart(meta)
+    : {
+        name: fallbackColor ? fallbackColor.map((c) => c.toFixed(3)).join(',') : 'Default',
+        baseColorFactor: fallbackColor ? [fallbackColor[0], fallbackColor[1], fallbackColor[2], 1] : [0.5, 0.5, 0.5, 1],
+        metallicFactor: 0.55,
+        roughnessFactor: 0.36,
+        alphaMode: 'OPAQUE',
+        doubleSided: false,
+      };
+  if (!materials.has(props.name)) {
     const m = doc
       .createMaterial(props.name)
       .setBaseColorFactor(props.baseColorFactor)
@@ -78,9 +69,9 @@ const matFor = (meta, fallbackColor) => {
       .setRoughnessFactor(props.roughnessFactor)
       .setAlphaMode(props.alphaMode)
       .setDoubleSided(props.doubleSided);
-    materials.set(key, m);
+    materials.set(props.name, m);
   }
-  return materials.get(key);
+  return materials.get(props.name);
 };
 
 const bbox = { min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
@@ -139,19 +130,12 @@ scene.addChild(build(result.root, 0));
 
 const glbPath = path.join(outDir, 'bicho.glb');
 await new NodeIO().write(glbPath, doc);
-console.log(`  → ${glbPath} (${(fs.statSync(glbPath).size / 1e6).toFixed(1)} MB, ${materials.size} materiales STEP)`);
+console.log(`  → ${glbPath} (${(fs.statSync(glbPath).size / 1e6).toFixed(1)} MB, ${materials.size} materiales PBR)`);
 
-// ---------------------------------------------------------------- configuración sugerida
 const size = bbox.max.map((v, a) => v - bbox.min[a]);
 const axis = size.indexOf(Math.max(...size));
-const rot = axis === 0 ? [0, -90, 0] : axis === 1 ? [90, 0, 0] : [0, 0, 0];
+const rot = axis === 1 ? [-90, 0, 180] : axis === 0 ? [0, -90, 0] : [0, 0, 0];
 const head = centers.find(([n]) => /cabezal|erosi|cutter/i.test(n));
-const mid = (bbox.min[axis] + bbox.max[axis]) / 2;
-let flip = false;
-if (head) flip = head[1][axis] < mid;
-if (axis === 0 && flip) rot[1] = 90;
-if (axis === 1 && flip) rot[0] = -90;
-if (axis === 2 && flip) rot[1] = 180;
 const e = new THREE.Euler(...rot.map((d) => THREE.MathUtils.degToRad(d)));
 const rb = new THREE.Box3();
 for (const x of [bbox.min[0], bbox.max[0]])
@@ -159,25 +143,12 @@ for (const x of [bbox.min[0], bbox.max[0]])
     for (const z of [bbox.min[2], bbox.max[2]]) rb.expandByPoint(new THREE.Vector3(x, y, z).applyEuler(e));
 const rc = rb.getCenter(new THREE.Vector3());
 const offset = [-rc.x, -rc.y, -rb.min.z].map((v) => +v.toFixed(4));
-const cfg = {
-  _ayuda:
-    'scale: unidades → metros. rotationDeg: deja el eje largo en +Z con el cabezal adelante. offset: traslada para que la cara trasera quede en z = 0.',
-  scale: 1,
-  rotationDeg: rot,
-  offset,
-  _largo_m: +size[axis].toFixed(3),
-  _cabezal_detectado: head ? head[0] : null,
-  map: {},
-  keepMaterials: true,
-};
 const cfgPath = path.join(outDir, 'bicho.config.json');
 if (!fs.existsSync(cfgPath)) {
-  fs.writeFileSync(cfgPath, JSON.stringify(cfg, null, 2));
-  console.log(`  → ${cfgPath} (plantilla)`);
-} else {
-  console.log(`  ${cfgPath} ya existe: no se sobrescribe.`);
+  fs.writeFileSync(
+    cfgPath,
+    JSON.stringify({ scale: 1, rotationDeg: rot, offset, _largo_m: +size[axis].toFixed(3), map: {}, keepMaterials: true }, null, 2)
+  );
 }
-
-console.log('\nComponentes encontrados:');
-console.log(names.join('\n'));
-console.log(`\nEje largo: ${'XYZ'[axis]} (${size[axis].toFixed(2)} m).`);
+console.log('\nComponentes encontrados:\n' + names.join('\n'));
+console.log(`\nEje largo: ${'XYZ'[axis]} (${size[axis].toFixed(2)} m). Cabezal: ${head ? head[0] : 'auto'}.`);

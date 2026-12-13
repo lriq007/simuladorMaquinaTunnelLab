@@ -31,6 +31,8 @@ function sawBladeGeometry(len: number, height: number, teeth: number, thickness:
 export interface CutterBuild {
   /** Grupo del casing de accionamiento (no gira). */
   drive: THREE.Group;
+  /** Eje y corona Z64 dentro del accionamiento (giran con el disco sin atravesar el mamparo al explosionar). */
+  driveSpinner: THREE.Group;
   /** Grupo del cabezal (incluye el spinner). */
   head: THREE.Group;
   spinner: THREE.Group;
@@ -46,6 +48,9 @@ export function buildCutter(f: MaterialFactory): CutterBuild {
   // ---------- Casing de accionamiento (Ø480 × 370) ----------
   const drive = new THREE.Group();
   drive.name = 'cutterDrive';
+  const driveSpinner = new THREE.Group();
+  driveSpinner.name = 'cutterDriveSpinner';
+  drive.add(driveSpinner);
   const paint = f.make('paintNavy', { shell: true });
   const shell = new THREE.Mesh(cylZ(R, R, L, 96, true), paint);
   drive.add(shell);
@@ -207,5 +212,5 @@ export function buildCutter(f: MaterialFactory): CutterBuild {
   const a = anchor('cabezal', 0, 0.3, discZ + 0.05);
   head.add(a);
 
-  return { drive, head, spinner, jets, updateJets, anchor: a };
+  return { drive, driveSpinner, head, spinner, jets, updateJets, anchor: a };
 }

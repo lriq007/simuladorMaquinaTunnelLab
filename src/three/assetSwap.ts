@@ -8,11 +8,12 @@ import type { MatKind } from './materials';
 /**
  * Reemplazo por la geometría real del archivo .step (Fusion 360 → STEP → GLB).
  *
- * public/models/bicho.glb          geometría optimizada en metros con materiales reales del STEP
+ * public/models/bicho.glb          geometría en alta resolución con materiales calibrados del STEP
  * public/models/bicho.config.json  transformación y mapeo de componentes → piezas animadas
  */
 type Target =
   | 'cabezal'
+  | 'cabezal-eje'
   | 'cabezal-interior'
   | 'cabezal-casing'
   | 'direccion-base'
@@ -21,12 +22,11 @@ type Target =
   | 'cuna1-casing'
   | 'cuna2'
   | 'cuna2-casing'
-  | 'reductor'
-  | 'reductor-casing'
-  | 'reductor-trasero'
-  | 'reductor-trasero-casing'
   | 'propulsor'
   | 'propulsor-casing'
+  | 'propulsor-trasero'
+  | 'propulsor-trasero-tapa'
+  | 'propulsor-trasero-casing'
   | 'orugas'
   | 'bolsa'
   | 'casing'
@@ -34,15 +34,10 @@ type Target =
   | 'fijo';
 
 interface SwapConfig {
-  /** Escala de unidades (mm → m = 0.001; step-to-glb ya exporta en metros = 1). */
   scale?: number;
-  /** Rotación en grados (XYZ) para que el eje de la máquina quede en +Z y el cabezal adelante. */
   rotationDeg?: [number, number, number];
-  /** Traslación en metros tras escalar/rotar, para que la cara trasera quede en z = 0. */
   offset?: [number, number, number];
-  /** Nombre de nodo (o expresión regular entre /…/) → destino. */
   map?: Record<string, Target>;
-  /** Conservar materiales reales del archivo .step en vez de sobrescribir con colores planos. */
   keepMaterials?: boolean;
 }
 
@@ -52,7 +47,6 @@ const GUESS: [RegExp, Target][] = [
   [/direc|moduloDIR/i, 'direccion-base'],
   [/motor.*cabezal|casing.*cabezal|corona/i, 'cabezal-casing'],
   [/cabezal|erosi|cono|embudo|cutter/i, 'cabezal'],
-  [/reductor|rodillo/i, 'reductor'],
   [/oruga|track|eslab/i, 'orugas'],
   [/bolsa|toro|bag/i, 'bolsa'],
   [/propul/i, 'propulsor'],
@@ -62,6 +56,7 @@ const GUESS: [RegExp, Target][] = [
 
 const MAT_FOR: Record<Target, MatKind> = {
   cabezal: 'blackAnodized',
+  'cabezal-eje': 'gunmetal',
   'cabezal-interior': 'aluminum',
   'cabezal-casing': 'paintNavy',
   'direccion-base': 'paintNavy',
@@ -70,12 +65,11 @@ const MAT_FOR: Record<Target, MatKind> = {
   'cuna1-casing': 'paintOrange',
   cuna2: 'paintOrangeLight',
   'cuna2-casing': 'paintOrangeLight',
-  reductor: 'gunmetal',
-  'reductor-casing': 'gunmetal',
-  'reductor-trasero': 'gunmetal',
-  'reductor-trasero-casing': 'gunmetal',
   propulsor: 'steelCan',
   'propulsor-casing': 'steelCan',
+  'propulsor-trasero': 'gunmetal',
+  'propulsor-trasero-tapa': 'gunmetal',
+  'propulsor-trasero-casing': 'gunmetal',
   orugas: 'rubber',
   bolsa: 'bag',
   casing: 'paintNavy',
@@ -85,6 +79,7 @@ const MAT_FOR: Record<Target, MatKind> = {
 
 const MODULE_OF: Record<Target, ModuleId> = {
   cabezal: 'cabezal',
+  'cabezal-eje': 'cabezal',
   'cabezal-interior': 'cabezal',
   'cabezal-casing': 'cabezal',
   'direccion-base': 'direccion',
@@ -93,12 +88,11 @@ const MODULE_OF: Record<Target, ModuleId> = {
   'cuna1-casing': 'direccion',
   cuna2: 'direccion',
   'cuna2-casing': 'direccion',
-  reductor: 'reductor',
-  'reductor-casing': 'reductor',
-  'reductor-trasero': 'reductor',
-  'reductor-trasero-casing': 'reductor',
   propulsor: 'propulsion',
   'propulsor-casing': 'propulsion',
+  'propulsor-trasero': 'propulsion',
+  'propulsor-trasero-tapa': 'propulsion',
+  'propulsor-trasero-casing': 'propulsion',
   orugas: 'propulsion',
   bolsa: 'propulsion',
   casing: 'casing',
@@ -106,16 +100,39 @@ const MODULE_OF: Record<Target, ModuleId> = {
   fijo: 'casing',
 };
 
-/** Ventanas de desvanecimiento progresivo [inicio, fin] al expandir la vista explosionada. */
+/** Etiquetas descriptivas mostradas al pasar el cursor sobre cada pieza 3D. */
+const PART_LABEL_OF: Record<Target, string> = {
+  cabezal: 'Cabezal · Disco Ø500 azul, 12 rastras rojas, cola de pez y 4 paletas',
+  'cabezal-eje': 'Cabezal · Eje 4140 D50 azul y corona Z64 m4',
+  'cabezal-interior': 'Cabezal · 2× Servos SEW rojos, manifold de 6 inyectores y nodo Arduino + IMU',
+  'cabezal-casing': 'Cabezal · Carcasa exterior lata 0,8 mm, sello PTFE y marcas LIFT/FORK',
+  'direccion-base': 'Director · Base fija oro, servo M1, 60 rodillos UHMW y 3 motores SEW L',
+  'direccion-base-casing': 'Director · Carcasa exterior base (tramo M1 y apoyo de rodadura)',
+  cuna1: 'Director · Tramo giratorio M1 azul, corona Z76, 66 bolas y servo M2',
+  'cuna1-casing': 'Director · Carcasa exterior tramo M1 y marcas FORK',
+  cuna2: 'Director · Brida oblicua delantera M2 turquesa (10°) y 66 bolas',
+  'cuna2-casing': 'Director · Carcasa exterior tramo M2 y marcas LIFT',
+  propulsor: 'Propulsión · Tubo central alu Ø172, rueda latón Z100 y 5 piñones azules Z15',
+  'propulsor-casing': 'Propulsión · 5 franjas de carcasa lata 0,8 mm y tapas de engranajes',
+  'propulsor-trasero': 'Propulsión · Caja trasera con 3 motores SEW L y placa CT1',
+  'propulsor-trasero-tapa': 'Propulsión · Placa trasera CT6 y 4 escuadras CT10 al casing',
+  'propulsor-trasero-casing': 'Propulsión · Carcasa exterior lata 0,8 mm caja trasera de motores',
+  orugas: 'Propulsión · Casete de oruga desmontable (banda 136 + caja angular de aluminio)',
+  bolsa: 'Propulsión · Bolsa toroidal de lona PVC 0,4 mm y válvula de inflado',
+  casing: 'Casing plegable · Módulo desplegable con aros galv., lona PVC terracota y pasadores de latón',
+  muck: 'Extracción · Tubería de agua Ø25 y línea de extracción slurry 2"',
+  fijo: 'Estructura fija',
+};
+
+/** Ventanas de desvanecimiento rápido y completo [inicio, fin] al expandir la vista explosionada. */
 const FADE_SHELL_CFG: Partial<Record<Target, { start: number; end: number; renderOrder: number }>> = {
-  bolsa: { start: 0.02, end: 0.42, renderOrder: 6 },
-  'cabezal-casing': { start: 0.06, end: 0.58, renderOrder: 4 },
-  'direccion-base-casing': { start: 0.06, end: 0.58, renderOrder: 4 },
-  'cuna1-casing': { start: 0.06, end: 0.58, renderOrder: 4 },
-  'cuna2-casing': { start: 0.06, end: 0.58, renderOrder: 4 },
-  'reductor-casing': { start: 0.06, end: 0.58, renderOrder: 4 },
-  'reductor-trasero-casing': { start: 0.06, end: 0.58, renderOrder: 4 },
-  'propulsor-casing': { start: 0.14, end: 0.68, renderOrder: 3 },
+  bolsa: { start: 0.02, end: 0.22, renderOrder: 6 },
+  'cabezal-casing': { start: 0.03, end: 0.28, renderOrder: 4 },
+  'direccion-base-casing': { start: 0.03, end: 0.28, renderOrder: 4 },
+  'cuna1-casing': { start: 0.03, end: 0.28, renderOrder: 4 },
+  'cuna2-casing': { start: 0.03, end: 0.28, renderOrder: 4 },
+  'propulsor-trasero-casing': { start: 0.03, end: 0.28, renderOrder: 4 },
+  'propulsor-casing': { start: 0.05, end: 0.32, renderOrder: 3 },
 };
 
 function matchTarget(name: string, map: Record<string, Target> | undefined): Target | null {
@@ -167,13 +184,14 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
   // Pose neutra completa para adjuntar sin saltos aunque bicho.glb tarde en cargar en red
   const st = model.steering;
   model.rear.group.position.set(0, 0, LAYOUT.rear.z0);
-  model.reductorTrasero.group.position.set(0, 0, LAYOUT.reductorTrasero.z0);
   model.muck.group.position.set(0, 0, 0);
   model.propulsor.group.position.set(0, 0, LAYOUT.propulsor.z0);
+  model.rearMotorsHolder.position.set(0, 0, 0);
+  model.rearMotorsCapHolder.position.set(0, 0, 0);
   model.bagHolder.position.set(0, 0, 0);
-  model.reductor.group.position.set(0, 0, LAYOUT.reductor.z0);
   model.steering.group.position.set(0, 0, LAYOUT.steeringBase.z0);
   model.cutter.drive.position.set(0, 0, 0);
+  model.cutter.driveSpinner.rotation.set(0, 0, 0);
   model.cutter.head.position.set(0, 0, LAYOUT.cutterDriveLength);
   model.cutter.spinner.rotation.set(0, 0, 0);
   st.apply(0, 180, OBLIQUE_JOINT_DEG, 0);
@@ -182,6 +200,7 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
 
   const targets: Record<Target, THREE.Object3D> = {
     cabezal: model.cutter.spinner,
+    'cabezal-eje': model.cutter.driveSpinner,
     'cabezal-interior': model.cutter.drive,
     'cabezal-casing': model.cutter.drive,
     'direccion-base': st.group,
@@ -190,12 +209,11 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
     'cuna1-casing': st.wedge1Pivot,
     cuna2: st.wedge2Pivot,
     'cuna2-casing': st.wedge2Pivot,
-    reductor: model.reductor.group,
-    'reductor-casing': model.reductor.group,
-    'reductor-trasero': model.reductorTrasero.group,
-    'reductor-trasero-casing': model.reductorTrasero.group,
     propulsor: model.propulsor.group,
     'propulsor-casing': model.propulsor.group,
+    'propulsor-trasero': model.rearMotorsHolder,
+    'propulsor-trasero-tapa': model.rearMotorsCapHolder,
+    'propulsor-trasero-casing': model.rearMotorsHolder,
     orugas: model.propulsor.group,
     bolsa: model.bagHolder,
     casing: model.rear.group,
@@ -203,7 +221,6 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
     fijo: model.rear.group,
   };
 
-  // Elegir los nodos de más alto nivel que tengan destino
   const assignments: [THREE.Object3D, Target][] = [];
   const visit = (o: THREE.Object3D) => {
     const t = o === gltf.scene ? null : matchTarget(o.name, cfg.map);
@@ -251,7 +268,7 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
       modHolder.attach(node);
       model.rearCasingModules.push({
         node: modHolder,
-        index: Number(casingModMatch[1]) - 1, // 0 = Mod1 (adelante) .. 4 = Mod5 (atrás)
+        index: Number(casingModMatch[1]) - 1,
       });
     } else {
       targets[t].attach(node);
@@ -260,22 +277,29 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
     replaced.add(t);
 
     const fadeCfg = FADE_SHELL_CFG[t];
-    const isCuttableShell = Boolean(fadeCfg) || t === 'casing';
+    const isCuttableShell =
+      Boolean(fadeCfg) || t === 'casing' || t === 'propulsor-trasero' || t === 'propulsor-trasero-tapa';
+    const partLabel = PART_LABEL_OF[t];
+    const modId = MODULE_OF[t];
 
     if (cfg.keepMaterials) {
-      // Clonar materiales por grupo para aislar fantasma/desvanecimiento entre módulos y carcasas
       const clonedBySrc = new Map<THREE.Material, THREE.Material>();
       const cloneMat = (src: THREE.Material): THREE.Material => {
         if (clonedBySrc.has(src)) return clonedBySrc.get(src)!;
         const m = src.clone();
         const std = m as THREE.MeshStandardMaterial;
-        if ('envMapIntensity' in std) std.envMapIntensity = 1.15;
+        if ('envMapIntensity' in std) std.envMapIntensity = 1.05;
         if (isCuttableShell) {
           m.clippingPlanes = cutPlanes;
           m.clipShadows = true;
           m.side = THREE.DoubleSide;
         }
-        // Cajas translúcidas del STEP (p. ej. caja nodo Arduino + BNO086)
+        // Evitar z-fighting entre la lona PVC terracota de espesor cero y los aros galvanizados del casing trasero
+        if (t === 'casing' && /Lona PVC/i.test(m.name)) {
+          m.polygonOffset = true;
+          m.polygonOffsetFactor = 1.5;
+          m.polygonOffsetUnits = 1.5;
+        }
         const baseTransparent = m.transparent || m.opacity < 0.99;
         if (baseTransparent) {
           m.transparent = true;
@@ -291,6 +315,8 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
       };
 
       node.traverse((c) => {
+        c.userData.partLabel = partLabel;
+        c.userData.moduleId = modId;
         const mesh = c as THREE.Mesh;
         if (!mesh.isMesh) return;
         mesh.material = Array.isArray(mesh.material)
@@ -307,6 +333,8 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
     } else {
       const mat = model.factory.make(MAT_FOR[t], { shell: isCuttableShell });
       node.traverse((c) => {
+        c.userData.partLabel = partLabel;
+        c.userData.moduleId = modId;
         const m = c as THREE.Mesh;
         if (m.isMesh) {
           m.material = mat;
@@ -325,7 +353,7 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
       });
     }
 
-    model.groups[MODULE_OF[t]].push(node);
+    model.groups[modId].push(node);
   }
   holder.removeFromParent();
 
@@ -340,7 +368,9 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
   };
   for (const [node] of assignments) node.traverse((c) => (c.userData.real = true));
   if (replaced.has('cabezal')) hideIn(model.cutter.spinner);
-  if (replaced.has('cabezal-interior') || replaced.has('cabezal-casing')) hideIn(model.cutter.drive);
+  if (replaced.has('cabezal-interior') || replaced.has('cabezal-casing') || replaced.has('cabezal-eje')) {
+    hideIn(model.cutter.drive, [model.cutter.driveSpinner]);
+  }
   if (replaced.has('cuna1') || replaced.has('cuna1-casing')) {
     hideIn(st.wedge1Pivot, [st.wedge1FrontMount]);
     hideIn(st.wedge1FrontMount, [st.wedge2Pivot]);
@@ -350,10 +380,8 @@ export async function tryLoadRealGeometry(model: BichoModel): Promise<boolean> {
     hideIn(st.wedge2FrontMount, [st.frontRoll]);
   }
   if (replaced.has('direccion-base') || replaced.has('direccion-base-casing')) hideIn(st.group, [st.wedge1Pivot]);
-  if (replaced.has('reductor') || replaced.has('reductor-casing')) hideIn(model.reductor.group);
-  if (replaced.has('reductor-trasero') || replaced.has('reductor-trasero-casing')) hideIn(model.reductorTrasero.group);
-  if (replaced.has('propulsor') || replaced.has('propulsor-casing')) {
-    hideIn(model.propulsor.group, [model.propulsor.bag, model.bagHolder]);
+  if (replaced.has('propulsor') || replaced.has('propulsor-casing') || replaced.has('propulsor-trasero') || replaced.has('propulsor-trasero-tapa')) {
+    hideIn(model.propulsor.group, [model.propulsor.bag, model.bagHolder, model.rearMotorsHolder]);
     model.propulsor.tracks.visible = false;
   }
   if (replaced.has('orugas')) model.propulsor.tracks.visible = false;

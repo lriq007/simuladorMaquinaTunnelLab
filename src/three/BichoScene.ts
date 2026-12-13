@@ -4,8 +4,8 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import type { ModuleId } from '../sim/machine';
-import { MODULES } from '../sim/machine';
+import type { CalloutSpec, ModuleId } from '../sim/machine';
+import { EXPLODED_CALLOUTS, MODULES } from '../sim/machine';
 import { MACHINE_LENGTH, type Simulation } from '../sim/physics';
 import type { DriveCamera, Mode, UiState } from '../state/store';
 import { BichoModel } from './BichoModel';
@@ -21,6 +21,25 @@ export interface HotspotPoint {
   visible: boolean;
 }
 
+export interface CalloutPoint {
+  id: CalloutSpec['id'];
+  /** Posición de la etiqueta (siempre dentro del área segura sin superponer paneles). */
+  x: number;
+  y: number;
+  /** Posición exacta en pantalla del punto 3D de la pieza (para línea guía). */
+  ax: number;
+  ay: number;
+  visible: boolean;
+  opacity: number;
+}
+
+export interface HoverPartInfo {
+  label: string;
+  moduleId: ModuleId;
+  x: number;
+  y: number;
+}
+
 const _v = new THREE.Vector3();
 const _v2 = new THREE.Vector3();
 const _q = new THREE.Quaternion();
@@ -28,11 +47,10 @@ const _q = new THREE.Quaternion();
 /** Encuadres por módulo (en el marco de la plataforma; la máquina mira a +Z). */
 const FOCUS: Record<ModuleId, { offset: [number, number, number]; dz: number }> = {
   cabezal: { offset: [1.05, 0.4, 1.15], dz: 0 },
-  direccion: { offset: [1.15, 0.45, 0.6], dz: 0 },
-  reductor: { offset: [1.05, 0.55, 0.4], dz: 0 },
+  direccion: { offset: [1.25, 0.48, 0.55], dz: -0.05 },
   propulsion: { offset: [2.1, 0.85, 0.45], dz: -0.1 },
   casing: { offset: [1.05, 0.5, -1.05], dz: 0 },
-  muck: { offset: [0.85, 0.08, -1.05], dz: 0.1 },
+  muck: { offset: [0.85, 0.15, -1.05], dz: 0.1 },
 };
 
 export class BichoScene {
@@ -53,6 +71,12 @@ export class BichoScene {
   private guideRef!: THREE.Line;
   private guidePath!: THREE.Line;
 
+  private raycaster = new THREE.Raycaster();
+  private pointerNdc = new THREE.Vector2();
+  private pointerScreen = { x: 0, y: 0 };
+  private pointerInside = false;
+  private lastHoverCheck = 0;
+
   private frame = 0;
   private disposed = false;
   private last = performance.now();
@@ -71,6 +95,8 @@ export class BichoScene {
   private userOrbiting = false;
 
   onHotspots?: (pts: HotspotPoint[]) => void;
+  onCallouts?: (pts: CalloutPoint[]) => void;
+  onHoverPart?: (info: HoverPartInfo | null) => void;
   onRealGeometry?: (loaded: boolean) => void;
 
   constructor(
@@ -82,8 +108,8 @@ export class BichoScene {
     this.ui = ui;
     this.high = ui.quality === 'alta';
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: !this.high, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(this.high ? Math.min(window.devicePixelRatio, 2) : 1);
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(this.high ? Math.min(window.devicePixelRatio, 2) : Math.min(window.devicePixelRatio, 1.5));
     this.renderer.setSize(container.clientWidth, container.clientHeight);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -95,6 +121,8 @@ export class BichoScene {
     this.renderer.domElement.style.touchAction = 'none';
     container.appendChild(this.renderer.domElement);
     this.renderer.domElement.addEventListener('webglcontextlost', this.onLost);
+    this.renderer.domElement.addEventListener('pointermove', this.onPointerMove);
+    this.renderer.domElement.addEventListener('pointerleave', this.onPointerLeave);
 
     const w = Math.max(container.clientWidth, 1);
     const h = Math.max(container.clientHeight, 1);
@@ -111,6 +139,7 @@ export class BichoScene {
     this.controls.addEventListener('start', () => {
       this.camGoal = null;
       this.userOrbiting = true;
+      this.onHoverPart?.(null);
     });
     this.controls.addEventListener('end', () => {
       this.userOrbiting = false;
@@ -119,15 +148,15 @@ export class BichoScene {
     this.tex = createTextures(this.renderer.capabilities.getMaxAnisotropy());
     this.env = createStudioEnvironment(this.renderer);
     this.scene.environment = this.env;
-    this.scene.environmentIntensity = 1.0;
+    this.scene.environmentIntensity = 0.88;
 
     this.showroom = createShowroom(this.tex, this.high, w * this.renderer.getPixelRatio(), h * this.renderer.getPixelRatio());
     this.scene.add(this.showroom.group);
 
     this.world = new DriveWorld(this.tex);
     this.scene.add(this.world.group);
-    const hemi = new THREE.HemisphereLight(0xdfe6ff, 0x2a2018, 0.6);
-    const dir = new THREE.DirectionalLight(0xffffff, 1.6);
+    const hemi = new THREE.HemisphereLight(0xdfe6ff, 0x2a2018, 0.75);
+    const dir = new THREE.DirectionalLight(0xffffff, 1.7);
     dir.position.set(-4, 8, -3);
     this.driveLights.add(hemi, dir, dir.target);
     this.scene.add(this.driveLights);
@@ -141,7 +170,7 @@ export class BichoScene {
       this.composer.setPixelRatio(this.renderer.getPixelRatio());
       this.composer.setSize(w, h);
       this.composer.addPass(new RenderPass(this.scene, this.camera));
-      this.bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.18, 0.4, 0.96);
+      this.bloom = new UnrealBloomPass(new THREE.Vector2(w, h), 0.14, 0.35, 0.96);
       this.composer.addPass(this.bloom);
       this.composer.addPass(new OutputPass());
     }
@@ -149,29 +178,42 @@ export class BichoScene {
     this.onResize();
     this.setMode(ui.mode, true);
     if (!ui.introDone) this.introT = 0;
-    else this.renderer.toneMappingExposure = 1.0;
+    else this.renderer.toneMappingExposure = 0.98;
 
     window.addEventListener('resize', this.onResize);
     this.frame = requestAnimationFrame(this.loop);
 
-    // Geometría real exportada desde Fusion (si existe public/models/bicho.glb)
     tryLoadRealGeometry(this.model).then((ok) => this.onRealGeometry?.(ok));
   }
+
+  private onPointerMove = (e: PointerEvent) => {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.pointerScreen.x = e.clientX - rect.left;
+    this.pointerScreen.y = e.clientY - rect.top;
+    this.pointerNdc.x = (this.pointerScreen.x / Math.max(rect.width, 1)) * 2 - 1;
+    this.pointerNdc.y = -(this.pointerScreen.y / Math.max(rect.height, 1)) * 2 + 1;
+    this.pointerInside = true;
+  };
+
+  private onPointerLeave = () => {
+    this.pointerInside = false;
+    this.onHoverPart?.(null);
+  };
 
   // ------------------------------------------------------------------ guías
   private buildGuides() {
     const mat = new THREE.MeshBasicMaterial({ color: BRAND.orange, toneMapped: false });
     this.guideArrow = new THREE.Group();
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1, 12), mat);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.62, 12), mat);
     shaft.rotation.x = Math.PI / 2;
-    shaft.position.z = 0.5;
-    const head = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.07, 4), mat);
+    shaft.position.z = 0.31;
+    const head = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.075, 4), mat);
     head.rotation.x = Math.PI / 2;
-    head.position.z = 1.03;
+    head.position.z = 0.65;
     this.guideArrow.add(shaft, head);
     this.guides.add(this.guideArrow);
 
-    const refGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, 1.2)]);
+    const refGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, 0.8)]);
     this.guideRef = new THREE.Line(
       refGeo,
       new THREE.LineDashedMaterial({ color: 0xb3b6bf, dashSize: 0.03, gapSize: 0.02, transparent: true, opacity: 0.8 })
@@ -203,7 +245,6 @@ export class BichoScene {
     this.guideRef.position.copy(nose);
     this.guideRef.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), axis);
 
-    // Trayectoria prevista (radio real) en los próximos 6 m
     const snap = this.sim.snapshot;
     const pos = this.guidePath.geometry.attributes.position as THREE.BufferAttribute;
     const R = snap.curveRadius;
@@ -228,11 +269,29 @@ export class BichoScene {
     this.ui = ui;
     if (ui.mode !== this.mode) this.setMode(ui.mode);
     if (ui.selected !== prev.selected && this.mode === 'showroom') this.focus(ui.selected);
+    // Ajustar suavemente la distancia de cámara al expandir/contraer para mantener toda la máquina encuadrada
+    if (
+      ui.explode !== prev.explode &&
+      this.mode === 'showroom' &&
+      !ui.selected &&
+      !this.userOrbiting &&
+      this.introT < 0
+    ) {
+      const prevF = 1 + 0.34 * prev.explode;
+      const nextF = 1 + 0.34 * ui.explode;
+      const ratio = nextF / prevF;
+      const basePos = this.camGoal ? this.camGoal.pos : this.camera.position;
+      const baseTgt = this.camGoal ? this.camGoal.target : this.controls.target;
+      const offset = basePos.clone().sub(baseTgt);
+      const nextDist = THREE.MathUtils.clamp(offset.length() * ratio, 2.2, 9.5);
+      offset.setLength(nextDist);
+      const nextTgt = new THREE.Vector3(baseTgt.x, this.showroom.axisY - 0.02 + 0.14 * ui.explode, baseTgt.z);
+      this.camGoal = { pos: nextTgt.clone().add(offset), target: nextTgt };
+    }
     if (ui.driveCamera !== prev.driveCamera) this.driveCamInit = false;
     if (ui.introDone && !prev.introDone) {
-      // termina la intro: vuelo suave a la vista general
       this.introT = -1;
-      this.renderer.toneMappingExposure = 1.0;
+      this.renderer.toneMappingExposure = 0.98;
       if (this.mode === 'showroom') this.focus(ui.selected);
     }
   }
@@ -248,11 +307,12 @@ export class BichoScene {
       this.driveLights.visible = true;
       this.scene.background = new THREE.Color(0x090a0d);
       this.scene.fog = new THREE.FogExp2(0x090a0d, 0.03);
-      this.scene.environmentIntensity = 0.8;
+      this.scene.environmentIntensity = 0.9;
       this.controls.enabled = false;
       this.driveCamInit = false;
       this.camGoal = null;
       this.sim.fastRings = false;
+      this.onHoverPart?.(null);
     } else {
       this.showroom.display.add(root);
       root.position.set(0, this.showroom.axisY - 0.06, -BichoModel.CENTER_Z);
@@ -260,9 +320,9 @@ export class BichoScene {
       this.showroom.group.visible = true;
       this.world.group.visible = false;
       this.driveLights.visible = false;
-      this.scene.background = new THREE.Color(0x05060a);
+      this.scene.background = new THREE.Color(0x0c1018);
       this.scene.fog = null;
-      this.scene.environmentIntensity = 1.25;
+      this.scene.environmentIntensity = 0.88;
       this.controls.enabled = true;
       this.sim.fastRings = mode === 'steering';
       if (!initial) {
@@ -278,9 +338,10 @@ export class BichoScene {
     if (id) this.showroom.turntable.userData.speed = 0;
     display.updateWorldMatrix(true, false);
     if (!id) {
+      const expScale = 1 + 0.34 * this.ui.explode;
       this.camGoal = {
-        pos: new THREE.Vector3(3.15, 1.05, 3.65).multiplyScalar(this.portraitFactor()),
-        target: new THREE.Vector3(0, this.showroom.axisY - 0.02, 0),
+        pos: new THREE.Vector3(3.45, 1.15, 3.85).multiplyScalar(this.portraitFactor() * expScale),
+        target: new THREE.Vector3(0, this.showroom.axisY - 0.02 + 0.14 * this.ui.explode, -0.05),
       };
       return;
     }
@@ -290,8 +351,8 @@ export class BichoScene {
     const local = display.worldToLocal(a.clone());
     local.y = this.showroom.axisY - 0.06;
     local.z += FOCUS[id].dz;
-    const f: [number, number, number] = steering ? [2.35, 0.42, 0.1] : FOCUS[id].offset;
-    if (steering) local.z += 0.3;
+    const f: [number, number, number] = steering ? [3.2, 0.58, 0.85] : FOCUS[id].offset;
+    if (steering) local.z += 0.48;
     const camLocal = local.clone().add(new THREE.Vector3(f[0], f[1], f[2]).multiplyScalar(this.portraitFactor()));
     this.camGoal = {
       pos: display.localToWorld(camLocal),
@@ -299,7 +360,6 @@ export class BichoScene {
     };
   }
 
-  /** Aleja la cámara en pantallas verticales (celulares). */
   private portraitFactor() {
     const a = this.camera.aspect;
     return a >= 1 ? 1 : Math.min(2.2, 1 + (1 - a) * 1.6);
@@ -339,23 +399,24 @@ export class BichoScene {
     this.last = now;
     const ui = this.ui;
 
-    // Simulación
     if (this.mode === 'drive') {
       this.sim.step(dt, { advance: true });
     } else {
       this.sim.step(dt, { advance: false, demoSpin: ui.demoAnimations || ui.autoDemo });
     }
 
-    // Transiciones de explosión / corte
     this.explode = THREE.MathUtils.damp(this.explode, this.mode === 'drive' ? 0 : ui.explode, 6, dt);
     if (this.mode !== 'drive') {
-      // Elevar y centrar suavemente la máquina sobre la plataforma al explosionar
-      this.model.root.position.y = this.showroom.axisY - 0.06 + 0.18 * this.explode;
-      this.model.root.position.z = -BichoModel.CENTER_Z - 0.35 * this.explode;
+      this.model.root.position.y = this.showroom.axisY - 0.06 + 0.15 * this.explode;
+      this.model.root.position.z = -BichoModel.CENTER_Z - 0.18 * this.explode;
+      // Ocultar suavemente las cunas negras al expandir o en modo Dirección para que no estorben la vista
+      const ct = this.mode === 'steering' ? 1 : THREE.MathUtils.clamp(this.explode / 0.2, 0, 1);
+      const cs = ct * ct * (3 - 2 * ct);
+      this.showroom.cradles.position.y = -0.22 * cs;
+      this.showroom.cradles.visible = ct < 0.98;
     }
     this.cutaway = THREE.MathUtils.damp(this.cutaway, ui.cutaway ? 1 : 0, 5, dt);
 
-    // Fantasmas por modo/selección
     const ghost: Partial<Record<ModuleId, number>> = {};
     if (this.mode === 'steering') {
       for (const m of MODULES) ghost[m.id] = m.id === 'direccion' ? 0 : m.id === 'cabezal' ? 0.55 : 0.8;
@@ -376,7 +437,6 @@ export class BichoScene {
       dt,
     });
 
-    // Plataforma y pose
     if (this.mode === 'drive') {
       this.model.root.position.copy(this.sim.position);
       this.model.root.quaternion.copy(this.sim.quaternion);
@@ -384,7 +444,7 @@ export class BichoScene {
       const front = this.sim.position.clone().addScaledVector(fwd, MACHINE_LENGTH);
       this.world.update(this.sim.path, this.sim.pathVersion, front, this.sim.position);
     } else {
-      const spin = !ui.selected && this.mode === 'showroom' && !this.userOrbiting;
+      const spin = !ui.selected && this.mode === 'showroom' && !this.userOrbiting && this.explode < 0.05;
       const target = spin ? this.turntableSpeed : 0;
       this.showroom.turntable.userData.speed = THREE.MathUtils.damp(
         (this.showroom.turntable.userData.speed as number) ?? 0,
@@ -395,20 +455,18 @@ export class BichoScene {
       this.showroom.turntable.rotation.y += (this.showroom.turntable.userData.speed as number) * dt;
     }
 
-    // Cámara
     if (this.introT >= 0) {
       this.introT += dt;
       const t = Math.min(this.introT / 3.6, 1);
       const e = 1 - Math.pow(1 - t, 3);
-      this.renderer.toneMappingExposure = e * 1.0;
+      this.renderer.toneMappingExposure = e * 0.98;
       const from = new THREE.Vector3(6.5, 0.45, 7.0);
       const to = new THREE.Vector3(2.2, 0.62, 2.6);
       this.camera.position.lerpVectors(from, to, e);
-      // la máquina queda a la derecha del título
       this.controls.target.set(-0.42, this.showroom.axisY + 0.05, 0.36);
       if (t >= 1) {
         this.introT = -1;
-        this.renderer.toneMappingExposure = 1.0;
+        this.renderer.toneMappingExposure = 0.98;
       }
     } else if (this.mode === 'drive') {
       this.driveCameraGoal(ui.driveCamera, _v2, this.driveCamTarget);
@@ -432,25 +490,154 @@ export class BichoScene {
 
     this.updateGuides();
     this.emitHotspots();
+    this.emitCallouts();
+    this.updateHover(now);
 
     if (this.composer) this.composer.render(dt);
     else this.renderer.render(this.scene, this.camera);
   };
 
+  private updateHover(now: number) {
+    if (!this.onHoverPart || !this.pointerInside || this.userOrbiting || this.mode !== 'showroom' || !this.ui.introDone) return;
+    if (now - this.lastHoverCheck < 90) return;
+    this.lastHoverCheck = now;
+    this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+    const hits = this.raycaster.intersectObject(this.model.root, true);
+    for (const h of hits) {
+      let cur: THREE.Object3D | null = h.object;
+      let vis = true;
+      while (cur) {
+        if (!cur.visible) {
+          vis = false;
+          break;
+        }
+        cur = cur.parent;
+      }
+      if (!vis) continue;
+      const lbl = h.object.userData.partLabel as string | undefined;
+      const modId = h.object.userData.moduleId as ModuleId | undefined;
+      if (lbl && modId) {
+        this.onHoverPart({ label: lbl, moduleId: modId, x: this.pointerScreen.x, y: this.pointerScreen.y });
+        return;
+      }
+    }
+    this.onHoverPart(null);
+  }
+
   private emitHotspots() {
     if (!this.onHotspots) return;
     const w = this.container.clientWidth;
     const h = this.container.clientHeight;
-    const show = this.mode === 'showroom' && this.introT < 0 && this.ui.introDone;
+    const rightPanelW = this.ui.selected ? 416 : 336;
+    const rightSafe = w > 980 ? w - rightPanelW : w - 16;
+    // Ocultar pins numéricos genéricos cuando están activas las etiquetas detalladas de explosión
+    const calloutsActive = this.explode >= 0.32 && this.ui.showLabels;
+    const show = this.mode === 'showroom' && this.introT < 0 && this.ui.introDone && !calloutsActive;
     const pts: HotspotPoint[] = [];
     for (const m of MODULES) {
       const a = this.model.anchors[m.id];
       a.getWorldPosition(_v);
       _v.project(this.camera);
-      const visible = show && _v.z < 1 && Math.abs(_v.x) < 1.05 && Math.abs(_v.y) < 1.05;
-      pts.push({ id: m.id, x: (_v.x * 0.5 + 0.5) * w, y: (-_v.y * 0.5 + 0.5) * h, visible });
+      const x = (_v.x * 0.5 + 0.5) * w;
+      const y = (-_v.y * 0.5 + 0.5) * h;
+      // El menú izquierdo solo ocupa la esquina superior izquierda (y < 365 px); debajo el viewport es libre
+      const inLeftNav = w > 980 && x < 282 && y < 365;
+      const visible = show && _v.z < 1 && !inLeftNav && x >= 24 && x <= rightSafe && y >= 74 && y <= h - 110;
+      pts.push({ id: m.id, x, y, visible });
     }
     this.onHotspots(pts);
+  }
+
+  private emitCallouts() {
+    if (!this.onCallouts) return;
+    const w = this.container.clientWidth;
+    const h = this.container.clientHeight;
+    const alpha = THREE.MathUtils.clamp((this.explode - 0.3) / 0.18, 0, 1);
+    const show = this.mode === 'showroom' && this.introT < 0 && this.ui.introDone && this.ui.showLabels && alpha > 0.02;
+
+    const rightPanelW = this.ui.selected ? 418 : 340;
+    const rightSafe = w > 980 ? w - rightPanelW : w - 14;
+    const pillW = 264;
+    const gapX = 18;
+    const rowStep = 34;
+    const topMinX = w > 980 ? 286 : 14;
+    const botMinX = 24;
+    const maxX = Math.max(topMinX, rightSafe - pillW);
+    const minY = 76;
+    const maxY = h - 126;
+
+    const raw = EXPLODED_CALLOUTS.map((co) => {
+      const a = this.model.calloutAnchors[co.id];
+      a.getWorldPosition(_v);
+      _v.project(this.camera);
+      const ax = (_v.x * 0.5 + 0.5) * w;
+      const ay = (-_v.y * 0.5 + 0.5) * h;
+      const inView = _v.z < 1 && ax > -40 && ax < w + 40 && ay > 40 && ay < h - 40;
+      return { co, ax, ay, visible: show && inView };
+    });
+
+    // Calcular bandas limpias arriba y abajo de la silueta proyectada para no tapar piezas ni tuberías
+    let topAnchorY = h * 0.42;
+    let botAnchorY = h * 0.62;
+    for (const r of raw) {
+      if (!r.visible) continue;
+      if (r.ay < topAnchorY) topAnchorY = r.ay;
+      if (r.ay > botAnchorY) botAnchorY = r.ay;
+    }
+    const topBandBase = THREE.MathUtils.clamp(topAnchorY - 48, minY + rowStep, h * 0.33);
+    const botBandBase = THREE.MathUtils.clamp(botAnchorY + 34, h * 0.68, maxY - rowStep);
+
+    const outMap = new Map<CalloutSpec['id'], CalloutPoint>();
+    const layoutBand = (items: typeof raw, band: 'top' | 'bottom') => {
+      const vis = items.filter((r) => r.visible).sort((a, b) => a.ax - b.ax);
+      const minXBand = band === 'top' ? topMinX : botMinX;
+      // Repartir en 2 filas escalonadas alternando pares/impares para garantizar holgura y evitar cruces
+      const rows: (typeof vis)[] = [[], []];
+      vis.forEach((r, idx) => rows[idx % 2].push(r));
+
+      for (let ri = 0; ri < 2; ri++) {
+        const row = rows[ri];
+        if (!row.length) continue;
+        const y = THREE.MathUtils.clamp(
+          band === 'top' ? topBandBase - ri * rowStep : botBandBase + ri * rowStep,
+          minY,
+          maxY
+        );
+        // Posición deseada centrada en ax, luego relajar colisiones izquierda->derecha y derecha->izquierda
+        const xs = row.map((r) => THREE.MathUtils.clamp(r.ax - pillW * 0.5, minXBand, maxX));
+        for (let i = 1; i < xs.length; i++) {
+          if (xs[i] < xs[i - 1] + pillW + gapX) xs[i] = xs[i - 1] + pillW + gapX;
+        }
+        if (xs[xs.length - 1] > maxX) {
+          xs[xs.length - 1] = maxX;
+          for (let i = xs.length - 2; i >= 0; i--) {
+            if (xs[i] > xs[i + 1] - pillW - gapX) xs[i] = xs[i + 1] - pillW - gapX;
+          }
+        }
+        for (let i = 0; i < row.length; i++) {
+          const r = row[i];
+          const x = THREE.MathUtils.clamp(xs[i], minXBand, maxX);
+          outMap.set(r.co.id, { id: r.co.id, x, y, ax: r.ax, ay: r.ay, visible: true, opacity: alpha });
+        }
+      }
+    };
+
+    layoutBand(raw.filter((r) => r.co.band === 'top'), 'top');
+    layoutBand(raw.filter((r) => r.co.band === 'bottom'), 'bottom');
+
+    const pts: CalloutPoint[] = raw.map(
+      (r) =>
+        outMap.get(r.co.id) ?? {
+          id: r.co.id,
+          x: r.ax,
+          y: r.ay,
+          ax: r.ax,
+          ay: r.ay,
+          visible: false,
+          opacity: 0,
+        }
+    );
+    this.onCallouts(pts);
   }
 
   private onResize = () => {
@@ -479,6 +666,8 @@ export class BichoScene {
     cancelAnimationFrame(this.frame);
     window.removeEventListener('resize', this.onResize);
     this.renderer.domElement.removeEventListener('webglcontextlost', this.onLost);
+    this.renderer.domElement.removeEventListener('pointermove', this.onPointerMove);
+    this.renderer.domElement.removeEventListener('pointerleave', this.onPointerLeave);
     this.controls.dispose();
     this.model.dispose();
     this.world.dispose();

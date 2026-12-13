@@ -17,7 +17,7 @@ npm run preview    # prueba el build
 
 | Modo | Qué hace |
 |---|---|
-| **01 Máquina** | Showroom: plataforma giratoria, 6 módulos con ficha técnica, vista explosionada, corte (abre casing y bolsa) y máquina en marcha. Tras 45 s sin interacción arranca un **recorrido automático** pensado para el stand. |
+| **01 Máquina** | Showroom: plataforma giratoria, 5 módulos con ficha técnica, vista explosionada con etiquetas interactivas y desvanecimiento progresivo de carcasas, corte y máquina en marcha. Tras 45 s sin interacción arranca un **recorrido automático** pensado para el stand. |
 | **02 Conducir** | Excavación con física aproximada: orugas, presión de bolsa, giro y presión de agua del cabezal, palas, dirección Risley y escala de tiempo. Muestra los requisitos NABC (30 m, curva de 5° o más después de los 5 m, clave a más de 0,5 m, llegada), el estado 6DOF y la telemetría JSON. |
 | **03 Dirección** | Simulador Risley: pad polar con cinemática inversa, θ₁, φ, α, recorrido paso a paso y explicación teórica. |
 
@@ -41,11 +41,11 @@ Todas las constantes están agrupadas en `K` y `LIMITS`, para ajustarlas cuando 
 
 ## Geometría real desde STEP (`Ensamble 2 Copy.step`)
 
-Este simulador carga la geometría real y los 35 materiales originales de Fusion 360 extraídos directamente desde `Ensamble 2 Copy.step` (11-dic-2026), empaquetados y comprimidos con Meshopt en 32 grupos semánticos:
+Este simulador carga la geometría real en alta definición (sin simplificación destructiva, 1,7 M de triángulos comprimidos con Meshopt) y los 35 colores AP214 exactos directamente desde `Ensamble 2 Copy.step` en 32 grupos semánticos:
 - `public/models/bicho.glb`
 - `public/models/bicho.config.json`
 
-Al expandir la **Vista explosionada**, la bolsa toroidal y las carcasas exteriores de lata 0,8 mm de cada módulo (`Cabezal`, `Director A/B/C`, `Reductor de fricción`, `Propulsor` y `Caja motores trasera`) se desvanecen progresivamente para revelar con detalle el interior de la máquina (servomotores SEW, reductores, coronas y piñones, 57 rodillos UHMW, nodo Arduino + IMU BNO086, 10 casetes de orugas desmontables, tubo central Ø172 con rueda Z100 de latón y los 5 módulos apilables del casing trasero con sus pasadores).
+Al expandir la **Vista explosionada**, la bolsa toroidal y todas las carcasas exteriores de lata 0,8 mm de cada módulo (`Cabezal`, `Director`, `Propulsión` y `Caja de motores trasera`) desaparecen por completo para revelar con detalle el interior de la máquina (con el disco frontal separado sin desplazar la corona Z64 a través del mamparo y la tapa trasera CT6 abierta para ver los 3 motores SEW), junto con etiquetas interactivas e inspección al pasar el cursor. El apoyo delantero de 60 rodillos UHMW forma parte integrada del módulo **Director**.
 
 Para regenerar el modelo desde un `.step` actualizado:
 

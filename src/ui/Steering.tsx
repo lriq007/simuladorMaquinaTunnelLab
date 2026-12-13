@@ -65,7 +65,7 @@ function Theory({ alpha, onClose }: { alpha: number; onClose: () => void }) {
         </div>
         <div className="panel-body">
           <p>
-            Entre el reductor de fricción delantero y el cabezal hay una junta articulada de 916 mm con dos servomotores SEW CMP (M1 y M2)
+            Entre la propulsión y el cabezal está el módulo Director, con su apoyo trasero de 60 rodillos UHMW y una junta articulada con dos servomotores SEW CMP (M1 y M2)
             sobre rodamientos de 66 bolas (corona Z76 / piñón Z14 m4) y una brida oblicua cortada a {fmt(alpha, 0)}°.
           </p>
           <div className="eq">{`β = acos(cos²${fmt(alpha, 0)}° + sen²${fmt(alpha, 0)}° · cos ψ)      (ψ = 180° − φ)
@@ -92,7 +92,9 @@ export function SteeringPanel() {
   const theoryOpen = useUi((s) => s.theoryOpen);
   const stageId = useUi((s) => s.activeStageId);
   const [collapsed, setCollapsed] = useState(false);
-  const stage = STAGES.find((s) => s.id === stageId);
+  // Mostrar preset activo solo si la telemetría real coincide (evita mostrar "Recto 0°" con deflexión manual)
+  const effectiveStageId = stageId === 'neutral' && snap.pilotTiltDeg > 0.4 ? null : stageId;
+  const stage = STAGES.find((s) => s.id === effectiveStageId);
   const a = sim.alphaDeg;
 
   return (
@@ -127,7 +129,9 @@ export function SteeringPanel() {
             />
             <div className="readouts">
               <div>
-                <div className="t-label">Inclinación β</div>
+                <div className="t-label">
+                  Inclinación <span style={{ textTransform: 'none' }}>β</span>
+                </div>
                 <div className="t-num">
                   {fmt(snap.pilotTiltDeg, 1)}°<small>/ {MAX_STEER_TILT_DEG}°</small>
                 </div>
@@ -148,10 +152,10 @@ export function SteeringPanel() {
           </div>
           <div className="legend">
             <span>
-              <i style={{ background: '#EF8B01' }} /> Cuña 1
+              <i style={{ background: '#3b82f6' }} /> Tramo M1 (azul)
             </span>
             <span>
-              <i style={{ background: '#B3B6BF' }} /> Cuña 2
+              <i style={{ background: '#14b8a6' }} /> Tramo M2 (turquesa)
             </span>
             <span>
               <i style={{ background: '#FFFFFF' }} /> Resultante
@@ -191,7 +195,7 @@ export function SteeringPanel() {
                   key={s.id}
                   type="button"
                   className="stage-btn"
-                  aria-pressed={stageId === s.id}
+                  aria-pressed={effectiveStageId === s.id}
                   onClick={() => {
                     s.apply();
                     store.set({ activeStageId: s.id });
@@ -217,7 +221,7 @@ export function SteeringPanel() {
           </div>
         </div>
       </aside>
-      <div className="hint">Naranjo: cuña 1 · acero: cuña 2 · flecha naranja: hacia dónde apunta el frente</div>
+      <div className="hint">Azul: tramo M1 · turquesa: tramo M2 · flecha naranja: hacia dónde apunta el frente</div>
       {theoryOpen && <Theory alpha={a} onClose={() => store.set({ theoryOpen: false })} />}
     </>
   );

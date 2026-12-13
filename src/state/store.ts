@@ -17,6 +17,7 @@ export interface UiState {
   quality: Quality;
   driveCamera: DriveCamera;
   showGuides: boolean;
+  showLabels: boolean;
   theoryOpen: boolean;
   activeStageId: string | null;
   panelOpen: boolean; // hoja inferior en móvil
@@ -68,6 +69,7 @@ class Store {
       quality: readStoredQuality() ?? detectQuality(),
       driveCamera: 'persecucion',
       showGuides: true,
+      showLabels: true,
       theoryOpen: false,
       activeStageId: 'neutral',
       panelOpen: true,

@@ -2,25 +2,18 @@
  * B.I.C.H.O. — datos de la máquina (CAD Ensamble 2 Copy.step del 11-dic-2026).
  *
  * Sistema de coordenadas de la máquina (metros): +Z hacia adelante (frente de excavación),
- * +Y arriba. z = 0 es la cara trasera de la pila de casing plegable (Y_CAD = -1135 mm).
- * Relación con CAD: z = Y_CAD + 1.135 m.
+ * +Y arriba (cáncamos de izaje). z = 0 es la cara trasera de la pila de casing plegable
+ * (Y_CAD = -1135 mm). Relación con CAD: z = Y_CAD + 1.135 m.
  */
 
-export type ModuleId =
-  | 'cabezal'
-  | 'direccion'
-  | 'reductor'
-  | 'propulsion'
-  | 'casing'
-  | 'muck';
+export type ModuleId = 'cabezal' | 'direccion' | 'propulsion' | 'casing' | 'muck';
 
 /** Rangos axiales (z) de cada módulo en metros, medidos directamente desde Ensamble 2 Copy.step. */
 export const LAYOUT = {
   rear: { z0: 0.0, z1: 0.265 },
-  reductorTrasero: { z0: 0.273, z1: 0.385 },
+  rearMotors: { z0: 0.273, z1: 0.385 },
   propulsor: { z0: 0.385, z1: 1.885 },
-  reductor: { z0: 1.885, z1: 1.997 },
-  steeringBase: { z0: 1.997, z1: 2.293 },
+  steeringBase: { z0: 1.885, z1: 2.293 }, // incluye anillo de rodadura delantero (z=1.885..1.997) + base M1 (z=1.997..2.293)
   wedge1Length: 0.377, // M1 (z=2.293) → junta oblicua M2 (z=2.670)
   wedge2Length: 0.201, // junta oblicua M2 (z=2.670) → brida cabezal (z=2.871)
   wedgeLength: 0.29, // referencia media para geometría procedural de respaldo
@@ -36,7 +29,7 @@ export const LAYOUT = {
   spineRadius: 0.086,
 } as const;
 
-/** Ángulo de la junta oblicua del Director en Ensamble 2.step (10°). */
+/** Ángulo de la junta oblicua del Director en Ensamble 2 Copy.step (10°). */
 export const OBLIQUE_JOINT_DEG = 10;
 /** Límite máximo de inclinación del frente (operación ≤1,7° · maniobra ≤5° · máximo 10°). */
 export const MAX_STEER_TILT_DEG = 10;
@@ -69,76 +62,61 @@ export const MODULES: ModuleSpec[] = [
     name: 'Cabezal',
     tagline: 'Corte mecánico A2 · bidireccional',
     description:
-      'Disco Ø500×20 con 12 rastras, cola de pez central y 4 paletas con dientes planos. Dos servomotores SEW CMP71M con planetarios PSF322 mueven la corona m4 z64 a 6 rpm nominales, con 6 inyectores de lavado, rastrillo fijo y nodo de sensores (Arduino + IMU BNO086).',
+      'Disco Ø500×20 azul con 12 rastras rojas, cola de pez central y 4 paletas con dientes planos. Dos servomotores SEW CMP71M rojos con planetarios PSF322 mueven la corona m4 z64 a 6 rpm nominales, con manifold de 6 inyectores de agua, rastrillo fijo y nodo de sensores (Arduino azul + IMU BNO086 morado).',
     hero: { value: 'Ø500', unit: 'MM', caption: '6 rpm · 30 mm/min nominal' },
     specs: [
       { label: 'Rastras de corte', value: '12', note: '8 interiores + 2 calibre + 2 arco interior' },
-      { label: 'Transmisión', value: 'i = 224', note: '2× 2,2 kW + planetarios 70:1 + z20/z64' },
-      { label: 'Torque op. / pico', value: '3 / 4,5', unit: 'kN·m', note: 'Fusible: anillo cónico 50×80' },
+      { label: 'Transmisión', value: 'i = 224', note: '2× SEW CMP71M + PSF322 + z20/z64' },
+      { label: 'Electrónica', value: 'Arduino + IMU', note: 'Caja translúcida con BNO086 y sensor Hall' },
       { label: 'Envolvente', value: 'Ø500 × 699', unit: 'mm', note: 'Lata 0,8 mm · 6 inyectores agua' },
       { label: 'Masa estimada', value: '≈160', unit: 'kg' },
     ],
     complexity: 'Media-alta',
-    risk: 'Sobrecorte de rastras de calibre (≈Ø495 vs cuerpo Ø500) y corregir toma de slurry de 1" a 2" en el CAD.',
+    risk: 'Sobrecorte de rastras de calibre (≈Ø495 vs cuerpo Ø500) y sellado del eje ante suelo abrasivo.',
   },
   {
     id: 'direccion',
     index: '02',
     name: 'Director',
-    tagline: 'Mando polar M1/M2 · junta oblicua 10°',
+    tagline: 'Mando polar M1/M2 · junta oblicua 10° · apoyo de rodadura',
     description:
-      'Dos servos SEW CMP sobre rodamientos de 66 bolas (Z76/Z14 m4). M1 orienta el plano y M2 gira la brida oblicua de 10° para cabecear el frente hasta 10° (≤1,7° en operación). El cabezal va apernado y rueda con la dirección, sin hidráulica.',
+      'Conjunto articulado de 3 tramos codificados por color (oro fijo, azul M1, turquesa M2, enlaces naranjos y esqueleto morado) con dos servos SEW CMP sobre rodamientos de 66 bolas (Z76/Z14 m4) y junta oblicua de 10°. Su base trasera integra el anillo de rodadura con 60 rodillos UHMW y 3 motores SEW L frente a la bolsa toroidal.',
     hero: { value: '10°', unit: '', caption: 'Operación ≤1,7° · maniobra ≤5°' },
     specs: [
       { label: 'Junta oblicua', value: '10°', note: 'β = acos(cos²10° + sen²10°·cos ψ)' },
-      { label: 'Accionamiento', value: '2× SEW CMP', note: 'Corona Z76 / piñón Z14 m4 · encoders' },
-      { label: 'Envolvente', value: 'Ø500 × 916', unit: 'mm', note: 'Tiras 20×20×2 · patrón de 5' },
-      { label: 'Masa estimada', value: '≈185', unit: 'kg' },
+      { label: 'Accionamiento', value: '2× SEW CMP', note: 'Corona Z76 / piñón Z14 m4 · 2×66 bolas' },
+      { label: 'Apoyo trasero', value: '60 rodillos', note: 'UHMW en 3 filas × 20 + 3 motores SEW L' },
+      { label: 'Envolvente', value: 'Ø500 × 986', unit: 'mm', note: 'Esqueleto morado 20×20×2 · patrón de 5' },
+      { label: 'Masa estimada', value: '≈215', unit: 'kg' },
     ],
     complexity: 'Media',
-    risk: 'Validar FEA a torsión del esqueleto de tiras 20×20×2 y definir aletas anti-giro tipo tiburón.',
-  },
-  {
-    id: 'reductor',
-    index: '03',
-    name: 'Reductor y caja motores',
-    tagline: 'Reductor delantero (rodillos) + caja trasera',
-    description:
-      'Reductor de fricción delantero (Y +750–862 mm) con rodillos UHMW en 3 filas para que la bolsa ruede sin deslizar + 3 motores SEW L. Atrás (Y −862 a −750 mm) la caja de motores trasera aloja otros 3 motores SEW L y las escuadras de enlace al casing.',
-    hero: { value: '6', unit: 'MOTORES SEW', caption: '3 delanteros + 3 traseros · rodillos adelante' },
-    specs: [
-      { label: 'Reductor delantero', value: 'Ø501 × 112', unit: 'mm', note: 'Rodillos UHMW + 3 motores SEW L + casing RF7' },
-      { label: 'Caja trasera', value: 'Ø501 × 112', unit: 'mm', note: 'Sin reductor de fricción · 3 motores SEW L + CT7' },
-      { label: 'Enlace al casing', value: '4 × CT10', note: 'Escuadras 40×40×20×3 galv. con pernos M6' },
-      { label: 'Masa estimada', value: '≈75', unit: 'kg', note: 'Conjunto delantero + caja trasera' },
-    ],
-    complexity: 'Media',
-    risk: 'Desgaste de rodillos UHMW bajo carga frontal (≈15 kN) y disipación térmica dentro de las carcasas lata 0,8 mm.',
+    risk: 'Validar FEA a torsión del esqueleto de tiras 20×20×2 y desgaste de los rodillos UHMW bajo carga frontal.',
   },
   {
     id: 'propulsion',
-    index: '04',
+    index: '03',
     name: 'Propulsión',
-    tagline: 'Bolsa toroidal · 10 orugas · 6 motores',
+    tagline: 'Bolsa toroidal PVC · 10 orugas · transmisión Z100/Z15',
     description:
-      'Bolsa toroidal PVC 0,4 mm (≤25 psi nominal) que presiona contra el túnel. Diez casetes de oruga desmontables (2×5 en patrón regular de 72°) con cajas angulares móviles y tensores son accionados vía tubo central de aluminio Ø172, rueda Z100 de latón y 5 piñones Z15.',
-    hero: { value: '10', unit: 'ORUGAS', caption: '2 secciones × 5 · 6 motores SEW L' },
+      'Bolsa toroidal de lona PVC 0,4 mm (≤25 psi nominal) que presiona contra el túnel. Diez casetes de oruga desmontables (2×5 en patrón de 72°, con cajas angulares de aluminio y pernos gancho amarillos) se accionan desde el tubo central de aluminio Ø172 mediante la rueda de latón Z100, 5 piñones azules Z15 y la caja trasera con 3 motores SEW L.',
+    hero: { value: '10', unit: 'ORUGAS', caption: '2 secciones × 5 · transmisión central' },
     specs: [
-      { label: 'Bolsa toroidal', value: 'Ø500 × 1.500', unit: 'mm', note: 'PVC 0,4 mm · ≤25 psi (≤50 arcilla dura)' },
-      { label: 'Orugas desmontables', value: '10 × 136', unit: 'mm', note: 'Bastidor 1 mm + caja angular móvil + rodillos barril' },
-      { label: 'Transmisión', value: 'Z15 / Z100', note: 'Tubo central Ø172×3 + rueda Z100 latón + 5 franjas lata' },
-      { label: 'Masa estimada', value: '≈130', unit: 'kg' },
+      { label: 'Bolsa toroidal', value: 'Ø500 × 1.500', unit: 'mm', note: 'Lona PVC 0,4 mm · válvula inflado · ≤25 psi' },
+      { label: 'Orugas desmontables', value: '10 × 136', unit: 'mm', note: 'Bastidor plegado + caja angular alu + tensores' },
+      { label: 'Transmisión central', value: 'Z15 / Z100', note: 'Tubo Ø172 alu + rueda Z100 latón + 5 Z15 azules' },
+      { label: 'Caja trasera', value: '3× SEW L', note: 'Motores traseros + placa CT6 + 4 escuadras CT10' },
+      { label: 'Masa estimada', value: '≈165', unit: 'kg' },
     ],
     complexity: 'Alta',
     risk: 'Par de las cajas angulares 1:1 en los casetes desmontables y validar efecto propulsor en banco.',
   },
   {
     id: 'casing',
-    index: '05',
+    index: '04',
     name: 'Casing plegable',
     tagline: '5 módulos apilados + pasadores de latón',
     description:
-      'Cinco módulos plegables de 85 mm apilados en la cola (Modulo 1 a Modulo 5) unidos por 4 juegos de pasadores de latón Ø6×30 y vinculados a la caja trasera con 4 escuadras CT10. Cada módulo combina aros galvanizados Ø500, 8 aletas y lona PVC terracota.',
+      'Cinco módulos plegables de 85 mm apilados en la cola (Módulo 1 a Módulo 5) unidos por 4 juegos de pasadores de latón Ø6×30 y vinculados a la propulsión con 4 escuadras CT10. Cada módulo combina aros galvanizados Ø500, 8 aletas desplegables y lona PVC terracota.',
     hero: { value: '5', unit: 'MÓDULOS', caption: 'Aros Ø500 + 8 aletas + lona PVC terracota' },
     specs: [
       { label: 'Módulo plegable', value: 'Ø500 × 85', unit: 'mm', note: '4+4 aletas galvanizadas + lona PVC terracota' },
@@ -151,15 +129,15 @@ export const MODULES: ModuleSpec[] = [
   },
   {
     id: 'muck',
-    index: '06',
+    index: '05',
     name: 'Extracción · Slurry',
-    tagline: 'Línea continua de 2" hasta superficie',
+    tagline: 'Línea slurry 2" + línea de agua Ø25',
     description:
-      'El suelo cortado se lava con agua a baja presión de los 6 inyectores del cabezal y sale como slurry por la toma inferior con colador, cruzando el director y el propulsor por una línea de 2" hasta la superficie.',
+      'El suelo cortado se lava con agua a baja presión desde la línea Ø25 (6 inyectores en el cabezal) y se extrae como slurry por la tubería inferior de 2" con colador, cruzando por el interior del tubo central Ø172 hasta la salida trasera.',
     hero: { value: '2"', unit: 'SLURRY', caption: '≈6–8 m³ de suelo en 30 m' },
     specs: [
-      { label: 'Línea de barro', value: '2"', note: 'Continua en los 30 m de umbilical' },
-      { label: 'Línea de agua', value: 'Ø25', unit: 'mm', note: '6 inyectores fijos al ras (baja presión)' },
+      { label: 'Línea de barro', value: '2" (slurry)', note: 'Continua desde cabezal hasta fin del casing' },
+      { label: 'Línea de agua', value: 'Ø25', unit: 'mm', note: 'Manifold compacto + 6 inyectores al ras' },
       { label: 'Volumen total', value: '≈6–8', unit: 'm³', note: 'Sección Ø500 × 30 m' },
     ],
     complexity: 'Media-baja',
@@ -170,6 +148,37 @@ export const MODULES: ModuleSpec[] = [
 export const MODULE_BY_ID: Record<ModuleId, ModuleSpec> = Object.fromEntries(
   MODULES.map((m) => [m.id, m])
 ) as Record<ModuleId, ModuleSpec>;
+
+export interface CalloutSpec {
+  id:
+    | 'rotor'
+    | 'cabezal-drive'
+    | 'director-joint'
+    | 'director-base'
+    | 'orugas'
+    | 'propulsor-spine'
+    | 'propulsor-rear'
+    | 'casing-mods'
+    | 'pipes';
+  label: string;
+  detail: string;
+  color: string;
+  moduleId: ModuleId;
+  band: 'top' | 'bottom';
+}
+
+/** Etiquetas descriptivas de piezas internas que se muestran al expandir la vista explosionada. */
+export const EXPLODED_CALLOUTS: CalloutSpec[] = [
+  { id: 'rotor', label: 'Cabezal · Disco Ø500 y 12 rastras', detail: 'Disco azul, 12 rastras rojas y cola de pez', color: '#c43527', moduleId: 'cabezal', band: 'bottom' },
+  { id: 'cabezal-drive', label: 'Cabezal · 2× SEW · Corona Z64 · IMU', detail: 'Servos SEW rojos, eje azul y nodo Arduino/IMU', color: '#cc0605', moduleId: 'cabezal', band: 'top' },
+  { id: 'director-joint', label: 'Director · Junta oblicua 10°', detail: 'M1 azul · M2 turquesa · Z76 · 2×66 bolas', color: '#0f8a7e', moduleId: 'direccion', band: 'top' },
+  { id: 'director-base', label: 'Director · Base y 60 rodillos UHMW', detail: 'Base oro + apoyo 60 rodillos + 3× SEW L', color: '#b08232', moduleId: 'direccion', band: 'bottom' },
+  { id: 'orugas', label: 'Propulsión · 10 Casetes de orugas', detail: '2×5 casetes desmontables con cajas angulares', color: '#a8b0bc', moduleId: 'propulsion', band: 'bottom' },
+  { id: 'propulsor-spine', label: 'Propulsión · Tubo Ø172 y Z100/Z15', detail: 'Rueda latón Z100 + 5 piñones azules Z15', color: '#f3cb7c', moduleId: 'propulsion', band: 'bottom' },
+  { id: 'propulsor-rear', label: 'Propulsión · Caja 3× SEW traseros', detail: '3 motores SEW L + tapa CT6 y escuadras CT10', color: '#8f98a8', moduleId: 'propulsion', band: 'bottom' },
+  { id: 'casing-mods', label: 'Casing plegable · 5 Módulos', detail: 'Aros galv. · lona terracota · pasadores latón', color: '#e0785a', moduleId: 'casing', band: 'top' },
+  { id: 'pipes', label: 'Tuberías · Agua Ø25 y Slurry 2"', detail: 'Líneas continuas de lavado y extracción', color: '#c0c6d0', moduleId: 'muck', band: 'top' },
+];
 
 export const HERO_STATS = [
   { value: 'Ø500', unit: 'MM', caption: 'Diámetro de corte y cuerpo' },

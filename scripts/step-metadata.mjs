@@ -240,81 +240,80 @@ export function parseStepMetadata(stepText) {
 }
 
 /**
- * Convierte el nombre y RGB sRGB de un material Fusion 360 en propiedades PBR glTF fieles al .step.
+ * Resuelve el material PBR glTF 100 % fiel a los 35 colores AP214 reales de "Ensamble 2 Copy.step":
+ * - Conserva EXACTAMENTE el RGB original declarado en el archivo .step para cada cuerpo
+ *   (sin sobrescrituras arbitrarias ni oscurecimiento artificial).
+ * - Solo corrige el caso conocido de Fusion 360 donde "Acero galvanizado (aro)" exporta RGB (0,0,0)
+ *   para su textura procedural, asignándole un tono neutro de acero galvanizado metálico.
+ * - Calibra metalness y roughness según la clase física del material (acero, aluminio, latón,
+ *   cobre, pintura esmaltada, lona PVC, caucho, plástico mate, translúcido, calcomanías, PCB).
  */
-export function pbrPropsForStepMaterial(matName, srgb, solidName = '') {
-  const nm = matName || 'Default';
-  let [r, g, b] = srgb && srgb.length >= 3 ? srgb : [0.63, 0.63, 0.63];
-  let metallic = 0.55;
-  let roughness = 0.4;
-  let alpha = 1.0;
-  let doubleSided = false;
+export function pbrPropsForStepPart(meta) {
+  const matName = meta?.mat?.name || 'Default';
+  const srgb = meta?.mat?.rgb;
+  const solid = meta?.solid || '';
 
-  // Fusion exporta (0,0,0) para texturas procedurales de acero galvanizado:
-  // usar tono real de acero galvanizado metálico para no renderizar negro sólido.
-  if (/Acero galvanizado/i.test(nm) && r < 0.02 && g < 0.02 && b < 0.02) {
-    [r, g, b] = [0.62, 0.65, 0.68];
-    metallic = 0.82;
-    roughness = 0.34;
-  } else if (/Bolsa PVC/i.test(solidName)) {
-    // Lona PVC gris-plata fiel al .step con acabado textil/PVC no metálico
-    [r, g, b] = [0.65, 0.67, 0.7];
-    metallic = 0.08;
-    roughness = 0.46;
-    doubleSided = true;
-  } else if (/Aluminio/i.test(nm)) {
-    metallic = 0.9;
-    roughness = 0.28;
-  } else if (/Acero.*Satinado/i.test(nm)) {
-    metallic = 0.85;
-    roughness = 0.32;
-  } else if (/Acero.*Rugoso/i.test(nm)) {
-    metallic = 0.78;
-    roughness = 0.48;
-  } else if (/Lat[oó]n/i.test(nm)) {
-    metallic = 0.92;
-    roughness = 0.22;
-  } else if (/Cobre/i.test(nm)) {
-    metallic = 0.92;
-    roughness = 0.24;
-  } else if (/Lona PVC/i.test(nm)) {
-    metallic = 0.04;
-    roughness = 0.58;
-    doubleSided = true;
-  } else if (/Caucho/i.test(nm)) {
-    metallic = 0.02;
-    roughness = 0.75;
-  } else if (/translucido/i.test(nm)) {
-    metallic = 0.05;
-    roughness = 0.24;
-    alpha = 0.48;
-    doubleSided = true;
-  } else if (/Pl[aá]stico|Superficie.*Mate/i.test(nm)) {
-    metallic = 0.05;
-    roughness = 0.62;
-  } else if (/Nil[oó]n/i.test(nm)) {
-    metallic = 0.02;
-    roughness = 0.44;
-  } else if (/Calcomania/i.test(nm)) {
-    metallic = 0.04;
-    roughness = 0.36;
-  } else if (/PCB/i.test(nm)) {
-    metallic = 0.14;
-    roughness = 0.34;
-  } else if (/Pintura.*Esmaltado|Opaque\(204/i.test(nm)) {
-    metallic = 0.28;
-    roughness = 0.24;
-  } else if (/^DIR /i.test(nm)) {
-    metallic = 0.45;
-    roughness = 0.32;
-  }
-
-  return {
-    name: /Bolsa PVC/i.test(solidName) ? 'Bolsa PVC 0.4mm' : nm,
+  const make = (name, [r, g, b], metallic, roughness, alpha = 1.0, doubleSided = false) => ({
+    name,
     baseColorFactor: [srgbToLinear(r), srgbToLinear(g), srgbToLinear(b), alpha],
     metallicFactor: metallic,
     roughnessFactor: roughness,
     alphaMode: alpha < 0.99 ? 'BLEND' : 'OPAQUE',
     doubleSided,
-  };
+  });
+
+  const [r, g, b] = srgb && srgb.length >= 3 ? srgb : [0.62745, 0.62745, 0.62745];
+
+  // Fusion exporta (0,0,0) para texturas procedurales de acero galvanizado
+  if (/Acero galvanizado/i.test(matName) && r < 0.02 && g < 0.02 && b < 0.02) {
+    return make('Acero galvanizado (aro)', [0.7, 0.73, 0.77], 0.72, 0.36);
+  }
+  // Bolsa toroidal PVC 0.4 mm: conserva el gris-plata exacto del .step (Acero - Satinado) en doble cara
+  if (/Bolsa PVC/i.test(solid)) {
+    return make('Bolsa PVC 0.4mm', [r, g, b], 0.62, 0.36, 1.0, true);
+  }
+  if (/Aluminio/i.test(matName)) {
+    return make(matName, [r, g, b], 0.8, 0.3);
+  }
+  if (/Acero.*Satinado/i.test(matName)) {
+    return make(matName, [r, g, b], 0.72, 0.34);
+  }
+  if (/Acero.*Rugoso/i.test(matName)) {
+    return make(matName, [r, g, b], 0.65, 0.45);
+  }
+  if (/Lat[oó]n/i.test(matName)) {
+    return make(matName, [r, g, b], 0.86, 0.24);
+  }
+  if (/Cobre/i.test(matName)) {
+    return make(matName, [r, g, b], 0.86, 0.25);
+  }
+  if (/Lona PVC/i.test(matName)) {
+    return make(matName, [r, g, b], 0.04, 0.65, 1.0, true);
+  }
+  if (/Caucho/i.test(matName)) {
+    return make(matName, [r, g, b], 0.04, 0.78);
+  }
+  if (/translucido/i.test(matName)) {
+    return make(matName, [r, g, b], 0.05, 0.22, 0.38, true);
+  }
+  if (/Pl[aá]stico|Superficie.*Mate/i.test(matName)) {
+    return make(matName, [r, g, b], 0.04, 0.56);
+  }
+  if (/Nil[oó]n/i.test(matName)) {
+    return make(matName, [r, g, b], 0.02, 0.46);
+  }
+  if (/Calcomania/i.test(matName)) {
+    return make(matName, [r, g, b], 0.06, 0.38);
+  }
+  if (/PCB/i.test(matName)) {
+    return make(matName, [r, g, b], 0.12, 0.36);
+  }
+  if (/Pintura.*Esmaltado|Opaque\(204/i.test(matName)) {
+    return make(matName, [r, g, b], 0.22, 0.28);
+  }
+  if (/^DIR /i.test(matName)) {
+    return make(matName, [r, g, b], 0.24, 0.4);
+  }
+
+  return make(matName, [r, g, b], 0.4, 0.4);
 }

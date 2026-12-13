@@ -3,7 +3,7 @@ import { audio } from './audio/engine';
 import { MAX_STEER_TILT_DEG, MODULES } from './sim/machine';
 import { sim } from './sim/instance';
 import { store, useUi } from './state/store';
-import { BichoScene, type HotspotPoint } from './three/BichoScene';
+import { BichoScene, type CalloutPoint, type HotspotPoint, type HoverPartInfo } from './three/BichoScene';
 import { DrivePanel } from './ui/Drive';
 import { Hotspots } from './ui/Hotspots';
 import { Intro } from './ui/Intro';
@@ -17,6 +17,8 @@ const DEMO_STEP_MS = 7_000;
 function Stage({ onError }: { onError: () => void }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const hotspotSink = useRef<((p: HotspotPoint[]) => void) | null>(null);
+  const calloutSink = useRef<((p: CalloutPoint[]) => void) | null>(null);
+  const hoverSink = useRef<((p: HoverPartInfo | null) => void) | null>(null);
   const quality = useUi((s) => s.quality);
 
   useEffect(() => {
@@ -32,6 +34,8 @@ function Stage({ onError }: { onError: () => void }) {
     }
     if (import.meta.env.DEV) (window as unknown as { __bicho: unknown }).__bicho = scene;
     scene.onHotspots = (pts) => hotspotSink.current?.(pts);
+    scene.onCallouts = (pts) => calloutSink.current?.(pts);
+    scene.onHoverPart = (info) => hoverSink.current?.(info);
     scene.onRealGeometry = (ok) => {
       if (ok) console.info('[BICHO] Geometría real cargada desde models/bicho.glb');
     };
@@ -45,11 +49,17 @@ function Stage({ onError }: { onError: () => void }) {
   const register = useCallback((fn: (p: HotspotPoint[]) => void) => {
     hotspotSink.current = fn;
   }, []);
+  const registerCallouts = useCallback((fn: (p: CalloutPoint[]) => void) => {
+    calloutSink.current = fn;
+  }, []);
+  const registerHover = useCallback((fn: (p: HoverPartInfo | null) => void) => {
+    hoverSink.current = fn;
+  }, []);
 
   return (
     <>
       <div ref={ref} className="stage" aria-label="Vista 3D de B.I.C.H.O." />
-      <Hotspots register={register} />
+      <Hotspots register={register} registerCallouts={registerCallouts} registerHover={registerHover} />
     </>
   );
 }
@@ -193,12 +203,14 @@ export default function App() {
     return () => window.clearInterval(id);
   }, []);
 
-  // Al entrar a conducir con la máquina en el pozo, centrar la dirección
+  // Al entrar a conducir (en el pozo) o a dirección, sincronizar los anillos a pose neutra recta y vista sin explotar
   useEffect(() => {
-    if (mode === 'drive' && sim.distance === 0) {
+    if ((mode === 'drive' && sim.distance === 0) || mode === 'steering') {
       sim.setPilotSteer(0, 0);
       sim.theta1 = sim.theta1Target;
       sim.phi = sim.phiTarget;
+      sim.step(0, { advance: false });
+      if (mode === 'steering') store.set({ activeStageId: 'neutral', explode: 0 });
     }
   }, [mode]);
 

@@ -4,56 +4,6 @@ import { LAYOUT } from '../../sim/machine';
 import { anchor, cylZ, ringZ, shadowed } from './util';
 
 // ---------------------------------------------------------------------------
-// Reductor de fricción: disco con ≈60 rodillos
-// ---------------------------------------------------------------------------
-export interface ReductorBuild {
-  group: THREE.Group;
-  anchor: THREE.Object3D;
-  update(bagPhase: number): void;
-}
-
-export function buildReductor(f: MaterialFactory): ReductorBuild {
-  const { z0, z1 } = LAYOUT.reductor;
-  const group = new THREE.Group();
-  group.name = 'reductor';
-  group.position.z = z0;
-  const len = z1 - z0;
-  const disc = new THREE.Mesh(ringZ(LAYOUT.cutRadius - 0.004, 0.09, len * 0.6), f.make('gunmetal'));
-  disc.position.z = len * 0.4;
-  group.add(disc);
-  const lip = new THREE.Mesh(cylZ(LAYOUT.cutRadius - 0.002, LAYOUT.cutRadius - 0.002, 0.008, 96, true), f.make('paintOrange'));
-  lip.position.z = len * 0.4 + 0.012;
-  group.add(lip);
-
-  const COUNT = 60;
-  const rollerGeo = new THREE.CylinderGeometry(0.0075, 0.0075, 0.024, 14);
-  // eje del rodillo tangencial: el cilindro (eje Y) queda tangente al círculo
-  const rollers = new THREE.InstancedMesh(rollerGeo, f.make('chrome'), COUNT);
-  group.add(rollers);
-  const rows = [0.205, 0.232];
-  const d = new THREE.Object3D();
-  const update = (bagPhase: number) => {
-    let i = 0;
-    for (let k = 0; k < COUNT; k++) {
-      const row = k % 2;
-      const a = ((k - row) / COUNT) * Math.PI * 2 + row * (Math.PI / COUNT);
-      const r = rows[row];
-      d.position.set(Math.cos(a) * r, Math.sin(a) * r, len * 0.4 - 0.008);
-      d.rotation.set(0, 0, a);
-      d.rotateY(bagPhase * 40);
-      d.updateMatrix();
-      rollers.setMatrixAt(i++, d.matrix);
-    }
-    rollers.instanceMatrix.needsUpdate = true;
-  };
-  update(0);
-  shadowed(group);
-  const a = anchor('reductor', 0, LAYOUT.cutRadius + 0.05, len * 0.5);
-  group.add(a);
-  return { group, anchor: a, update };
-}
-
-// ---------------------------------------------------------------------------
 // Casing y soporte trasero
 // ---------------------------------------------------------------------------
 export interface RearBuild {

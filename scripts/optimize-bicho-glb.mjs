@@ -1,16 +1,19 @@
 #!/usr/bin/env node
 /**
- * Agrupa las 2.207 piezas teseladas de "Ensamble 2 Copy.step" en grupos semánticos
- * animados y explotables — separando cada carcasa/lata exterior (*_Casing + Bolsa_Toroidal)
- * de los mecanismos internos detallados, conservando el 100 % de los materiales/colores
- * reales del archivo .step y comprimiendo con Meshopt para carga rápida en web / Vercel.
+ * Agrupa los 2.207 cuerpos teselados en alta definición de "Ensamble 2 Copy.step"
+ * en grupos semánticos fieles y sin pérdida de detalle (sin simplificación destructiva),
+ * conservando cada material PBR calibrado y comprimiendo con Meshopt para carga rápida.
+ *
+ * El tramo de rodadura delantero (rodillos UHMW + 3 motores delanteros) queda integrado
+ * dentro del módulo Director (Director_Rodadura / Director_Rodadura_Casing), sin módulo
+ * separado de reductor.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { Document, NodeIO } from '@gltf-transform/core';
 import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions';
-import { dedup, meshopt, prune, simplify, weld } from '@gltf-transform/functions';
-import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
+import { dedup, meshopt, prune } from '@gltf-transform/functions';
+import { MeshoptEncoder } from 'meshoptimizer';
 
 const [, , inArg, outArg] = process.argv;
 const inPath = path.resolve(inArg || 'public/models/bicho.glb');
@@ -20,6 +23,7 @@ await MeshoptEncoder.ready;
 const io = new NodeIO()
   .registerExtensions([EXTMeshoptCompression, KHRMeshQuantization])
   .registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
+
 const srcDoc = await io.read(inPath);
 const srcScene = srcDoc.getRoot().listScenes()[0];
 
@@ -51,7 +55,7 @@ function getNodeBounds(node) {
   };
 }
 
-// Ángulos exactos de las 5 estaciones de orugas en Ensamble 2 Copy.step (en coordenadas sim Rx +90°)
+// Estaciones de orugas en coordenadas CAD (transformadas con [-90,0,180] → [90, 162, 234, 306, 18]°)
 const TRACK_STATIONS_DEG = [270, 342, 54, 126, 198];
 function nearestStation(cx, cz) {
   const ang = ((Math.atan2(-cz, cx) * 180) / Math.PI + 360) % 360;
@@ -74,11 +78,6 @@ const TRACK_SUBS = [
   'Tren oruga MOVIL',
 ];
 
-/**
- * Clasifica cada cuerpo teselado usando su ruta exacta en el STEP (extras.stepPath, prod, solid).
- * Retorna null para omitir geometrías duplicadas coincidentes (p. ej. envolventes provisionales
- * superpuestas a las tuberías definitivas que provocarían z-fighting).
- */
 function classifyNode(topName, node, b) {
   const ex = node.getExtras() || {};
   const stepPath = Array.isArray(ex.stepPath) ? ex.stepPath : [topName];
@@ -87,14 +86,10 @@ function classifyNode(topName, node, b) {
   const solid = ex.solid || node.getName() || '';
   const [cx, cy, cz] = b.center;
 
-  // 1. Bolsa Toroidal
   if (/^Bolsa Toroidal/i.test(topName)) return 'Bolsa_Toroidal';
-
-  // 2. Tuberías continuas (omitir "Tuberias pasantes" que coinciden al 100 % con el tramo recto de las definitivas)
-  if (/^Tuberias pasantes/i.test(topName)) return null;
+  if (/^Tuberias pasantes/i.test(topName)) return null; // duplicado coincidente de las definitivas
   if (/^Tuberia (extraccion barro|agua)/i.test(topName)) return 'Tuberias_Slurry';
 
-  // 3. Casing plegable trasero (5 módulos individuales + pasadores U1..U4)
   if (/^Casing$/i.test(topName)) {
     const sub = stepPath[1] || '';
     const modM = /^Modulo (\d+)/i.exec(sub);
@@ -104,7 +99,6 @@ function classifyNode(topName, node, b) {
     return 'Casing_Mod1';
   }
 
-  // 4. Director Final (3 etapas cinemáticas, cada una dividida en Interior + Casing exterior)
   if (/^Director/i.test(topName)) {
     const stage = stepPath[1] || '';
     const part = stepPath[2] || prod;
@@ -120,36 +114,43 @@ function classifyNode(topName, node, b) {
     return 'Director_Base';
   }
 
-  // 5. Cabezal Erosionador final (Rotor giratorio + Interior fijo + Carcasa lata exterior + calcomanías)
   if (/^Cabezal/i.test(topName)) {
     const sub = stepPath[1] || '';
-    if (/^01 Cabezal|^02 Eje/i.test(sub) || /Corona m4 z64/i.test(prod)) {
-      return 'Cabezal_Rotor';
+    // Separar el disco frontal (se desplaza al frente en explosión) del eje + corona Z64 (giran dentro de la caja)
+    if (/^01 Cabezal/i.test(sub)) {
+      return 'Cabezal_Disco';
+    }
+    if (/^02 Eje/i.test(sub) || /Corona m4 z64/i.test(prod)) {
+      return 'Cabezal_Eje_Corona';
     }
     const isOuterCasing =
       /Contenedor lata/i.test(prod) ||
       /Marcas de izaje/i.test(prod) ||
+      /Anillo PTFE/i.test(prod) ||
       /^08 Union lata/i.test(sub) ||
       /^(Tubo D500x2|Aro labio 3 mm|Soldadura filete 2 interior)/i.test(solid);
     return isOuterCasing ? 'Cabezal_Casing' : 'Cabezal_Interior';
   }
 
-  // 6. Propulsor (incluye Reductor de fricción delantero, Caja motores trasera, 10 orugas y carcasa interior)
   if (/^Prop[uú]lsor/i.test(topName)) {
     const sub = stepPath[1] || '';
+    // Tramo delantero de rodillos UHMW y 3 motores: integrado directamente al módulo Director
     if (/^Reductor de friccion/i.test(sub)) {
       const isOuter = /RF7/i.test(solid) || /Union RF7/i.test(pathStr);
-      return isOuter ? 'Reductor_Casing' : 'Reductor_Delantero';
+      return isOuter ? 'Director_Base_Casing' : 'Director_Base';
     }
     if (/^Motor L SEW/i.test(sub)) {
-      return 'Reductor_Delantero';
+      return 'Director_Base';
     }
+    // Caja trasera de motores (parte del módulo Propulsión): carcasa exterior CT7 + tapa trasera CT6 + interior 3× SEW
     if (/^Caja motores trasera/i.test(sub)) {
       const isOuter = /CT7/i.test(solid) || /Union CT7/i.test(pathStr);
-      return isOuter ? 'CajaMotores_Casing' : 'CajaMotores_Trasera';
+      if (isOuter) return 'Propulsor_Motores_Casing';
+      if (/^CT6\b/i.test(solid)) return 'Propulsor_Motores_Tapa';
+      return 'Propulsor_Motores_Traseros';
     }
     if (/^CT10 Uniones L/i.test(sub)) {
-      return 'CajaMotores_Trasera';
+      return 'Propulsor_Motores_Tapa';
     }
     if (/^Casing propulsor|^Union casing a perfiles|^Tapa engranajes/i.test(sub)) {
       return 'Propulsor_Casing';
@@ -164,8 +165,7 @@ function classifyNode(topName, node, b) {
   return 'Fijo';
 }
 
-// Agrupar primitivas por (grupo semántico -> material STEP) para conservar 100 % los colores reales
-const groups = new Map(); // groupName -> Map<matKey, { srcMat, prims[] }>
+const groups = new Map();
 let skipped = 0;
 
 const rootWrapper = srcScene.listChildren()[0];
@@ -206,8 +206,6 @@ const outScene = outDoc.createScene('BICHO');
 const rootNode = outDoc.createNode('Ensamble_2_Copy');
 outScene.addChild(rootNode);
 
-// Clonar materiales por (grupo, material) o compartidos con sufijo si es carcasa,
-// para que el simulador pueda ajustar opacidad de carcasas independientemente de las piezas internas.
 const outMatCache = new Map();
 function getOutMaterial(gName, mKey, srcMat) {
   const isShellGroup = /_Casing$|^Bolsa_Toroidal$/i.test(gName);
@@ -222,8 +220,8 @@ function getOutMaterial(gName, mKey, srcMat) {
     m.setDoubleSided(srcMat.getDoubleSided() || isShellGroup);
   } else {
     m.setBaseColorFactor([0.5, 0.5, 0.5, 1]);
-    m.setMetallicFactor(0.6);
-    m.setRoughnessFactor(0.4);
+    m.setMetallicFactor(0.5);
+    m.setRoughnessFactor(0.38);
   }
   outMatCache.set(cacheKey, m);
   return m;
@@ -294,17 +292,12 @@ for (const [gName, matMap] of groups.entries()) {
   const node = outDoc.createNode(gName).setMesh(mesh);
   rootNode.addChild(node);
   console.log(
-    `  ${gName.padEnd(24)} mats=${String(gPrims).padStart(2)}  tris=${String(Math.round(gTris)).padStart(7)}  Y=[${minY.toFixed(3)}..${maxY.toFixed(3)}]`
+    `  ${gName.padEnd(28)} mats=${String(gPrims).padStart(2)}  tris=${String(Math.round(gTris)).padStart(7)}  Y=[${minY.toFixed(3)}..${maxY.toFixed(3)}]`
   );
 }
 
-console.log(`\nSimplificando suavemente (${Math.round(rawTris)} tris) y comprimiendo con Meshopt …`);
-await MeshoptSimplifier.ready;
-await MeshoptEncoder.ready;
-
+console.log(`\nComprimiendo SIN pérdida de geometría (${Math.round(rawTris)} tris) con Meshopt …`);
 await outDoc.transform(
-  weld({ tolerance: 0.00025 }),
-  simplify({ simplifier: MeshoptSimplifier, ratio: 0.55, error: 0.002 }),
   dedup(),
   prune(),
   meshopt({ encoder: MeshoptEncoder, level: 'medium' })
@@ -317,4 +310,4 @@ for (const m of outDoc.getRoot().listMeshes()) {
 
 await io.write(outPath, outDoc);
 const mb = (fs.statSync(outPath).size / 1e6).toFixed(2);
-console.log(`\n✓ ${outPath} (${mb} MB, ${Math.round(finalTris)} tris, ${groups.size} grupos, ${totalDrawCalls} draw calls)`);
+console.log(`\n✓ ${outPath} (${mb} MB, ${Math.round(finalTris)} tris SIN pérdida, ${groups.size} grupos, ${totalDrawCalls} draw calls)`);
